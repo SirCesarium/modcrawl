@@ -1,14 +1,6 @@
 <script lang="ts">
 	import CodeToolbar from '#app/docs/CodeToolbar.svelte';
-	import Prism from 'prismjs';
-	import 'prismjs/components/prism-json';
-	import 'prismjs/components/prism-java';
-	import 'prismjs/components/prism-bash';
-	import 'prismjs/components/prism-powershell';
-	import 'prismjs/components/prism-markdown';
-	import 'prismjs/components/prism-python';
-	import 'prismjs/components/prism-javascript';
-	import 'prismjs/components/prism-typescript';
+	import { highlightCode } from './prism';
 
 	type Language =
 		'java' | 'json' | 'bash' | 'powershell' | 'markdown' | 'python' | 'typescript' | (string & {});
@@ -22,9 +14,8 @@
 	let { code, language = 'java', class: className = '' }: Props = $props();
 
 	const highlighted = $derived.by(() => {
-		const targetGrammar = Prism.languages[language] || Prism.languages.text;
 		try {
-			return Prism.highlight(code.trim(), targetGrammar, language);
+			return highlightCode(code.trim(), language);
 		} catch {
 			return code.trim();
 		}

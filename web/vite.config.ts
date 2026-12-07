@@ -6,15 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { mdsvex, escapeSvelte } from 'mdsvex';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-json.js';
-import 'prismjs/components/prism-java.js';
-import 'prismjs/components/prism-bash.js';
-import 'prismjs/components/prism-powershell.js';
-import 'prismjs/components/prism-markdown.js';
-import 'prismjs/components/prism-python.js';
-import 'prismjs/components/prism-javascript.js';
-import 'prismjs/components/prism-typescript.js';
+import { highlightCode } from './src/lib/app/components/prism.ts';
 
 const docsLayoutPath = fileURLToPath(
 	new URL('./src/lib/app/docs/DocsMarkdownLayout.svelte', import.meta.url)
@@ -77,9 +69,7 @@ export default defineConfig({
 					highlight: {
 						highlighter(code, lang) {
 							const language = (lang || 'text').toLowerCase();
-							const grammar = Prism.languages[language] || Prism.languages.text;
-							const rawHighlighted = grammar ? Prism.highlight(code, grammar, language) : code;
-							const highlighted = escapeSvelte(rawHighlighted);
+							const highlighted = escapeSvelte(highlightCode(code, language));
 
 							return `<div data-code-block class="group/code relative my-6 overflow-hidden rounded-md border border-white/10 bg-neutral-900/50"><div class="code-toolbar min-h-9" data-language="${language}"></div><pre class="language-${language} overflow-x-auto px-4 pt-1 pb-4 font-mono text-[13px] leading-6 sm:text-sm"><code class="language-${language}">{@html \`${highlighted}\`}</code></pre></div>`;
 						}
