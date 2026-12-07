@@ -52,12 +52,27 @@ export interface PortalLogoOptions {
 	onAbsorb?: () => void;
 	/** Called when the pointer leaves and the sequence is rewound. */
 	onReset?: () => void;
+	/** Called when the browser cannot create a WebGL context. */
+	onUnsupported?: () => void;
 }
 
 /** Handle used to tear the portal logo scene down. */
 export interface PortalLogo {
 	destroy: () => void;
 }
+
+/**
+ * Three.js throws when the page cannot create a WebGL context, which happens on
+ * browsers with hardware acceleration or WebGL disabled. The logo is decorative,
+ * so a failed context must not take the page down with it.
+ */
+const createRenderer = (canvas: HTMLCanvasElement): THREE.WebGLRenderer | null => {
+	try {
+		return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+	} catch {
+		return null;
+	}
+};
 
 const disposeMaterial = (material: THREE.Material): void => {
 	for (const value of Object.values(material)) {
@@ -89,11 +104,18 @@ export const createPortalLogo = ({
 	container,
 	onReady,
 	onAbsorb,
-	onReset
+	onReset,
+	onUnsupported
 }: PortalLogoOptions): PortalLogo => {
 	const scene = new THREE.Scene();
 	const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1000);
-	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+	const renderer = createRenderer(canvas);
+
+	if (!renderer) {
+		onUnsupported?.();
+
+		return { destroy: () => {} };
+	}
 
 	renderer.setClearColor(0x000000, 0);
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -306,20 +328,20 @@ export const createPortalLogo = ({
 		}
 	};
 
-	function startLoop(): void {
+	const startLoop = (): void => {
 		if (!visible || loopRunning) return;
 
 		loopRunning = true;
 		clock.start();
 		renderer.setAnimationLoop(animate);
-	}
+	};
 
-	function stopLoop(): void {
+	const stopLoop = (): void => {
 		if (!loopRunning) return;
 
 		loopRunning = false;
 		renderer.setAnimationLoop(null);
-	}
+	};
 
 	const onPointerMove = (event: PointerEvent): void => {
 		if (coarsePointer || event.pointerType === 'touch') return;
