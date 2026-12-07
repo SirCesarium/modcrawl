@@ -5,6 +5,19 @@
   },
   {
     "name": "Analysis",
-    "pages": ["metadata"]
+    "pages": [
+      "metadata",
+      "loader",
+      "dep",
+      "side",
+      "classes",
+      "grep",
+      "mixins",
+      "dupes"
+    ]
+  },
+  {
+    "name": "Library",
+    "pages": ["rust", "wasm", "typescript"]
   }
 ]
