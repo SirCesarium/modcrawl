@@ -7,8 +7,8 @@ topics:
 section: "Analysis"
 ---
 
-`metadata` reads the file each loader uses to describe its mod or plugin, and
-prints the fields it finds.
+`metadata` prints what a mod or plugin declares about itself, such as its id or
+name, version, authors, license, side, and dependencies.
 
 ## Usage
 
@@ -17,11 +17,13 @@ modcrawl metadata MyMod.jar
 modcrawl metadata mods/ --json
 ```
 
-One source prints a single block. With more than one source, each block is
-preceded by the path of its file. The block itself starts with the loader label
-and the name the mod declares.
-
 ## Reading a block
+
+One JAR prints one or more blocks. A JAR that declares several mods gets one
+block per mod. With more than one JAR, a separator and the file path appear
+before each JAR's blocks.
+
+The first line of a block is the loader label and the mod name.
 
 ```bash
 modcrawl metadata appleskin-fabric-mc1.20.1-2.5.2.jar
@@ -45,33 +47,46 @@ fabric-api    *          required
 fabricloader  >=0.14.21  required
 ```
 
-The `DEPENDS` table lists what the loader declares, with the version range and
-whether the dependency is required or optional.
+For Fabric and Quilt, `Environment *` means both sides; `client` and `server`
+are the other common values.
 
-## Labels change with the loader
+The `DEPENDS` table lists the declared dependencies, with the version range and
+the dependency kind. Forge and NeoForge add a `SIDE` column when a dependency
+declares one; it shows `client`, `server`, or `both`. See [`dep`](/docs/dep) for
+the kinds.
 
-There is no normalized schema in the text output: each loader keeps its own
-field names, so the same concept can appear under different labels.
+## Field names by loader
 
-| Concept | Fabric | Quilt | Forge and NeoForge | Forge (legacy) | Plugins |
+Each loader prints its own field names, so the same information can appear under
+a different label. This table covers the fields most likely to differ; use it to
+find the same information in a block from a loader you do not usually read.
+`—` means the loader does not print that information as a field.
+
+| Information | Fabric | Quilt | Forge and NeoForge | Forge (legacy) | Plugins |
 | --- | --- | --- | --- | --- | --- |
-| ID | `ID` | `ID` | `Mod ID` | `Mod ID` | `ID` (Velocity), `Name` (others) |
-| Name | header only | `Name` | header only | `Name` | `Name` |
+| ID | `ID` | `ID` | `Mod ID` | `Mod ID` | `Name` (Bukkit, Bungee, Paper), `ID` (Velocity) |
+| Name | — | `Name` | — | `Name` | `Name` |
 | Authors | `Authors` | `Contributors` | `Authors` | `Authors` | `Authors` |
 | Side | `Environment` | `Environment` | `Client side only` | — | — |
 | License | `License` | `License` | `License` | — | — |
-| Loader version | — | — | `Loader`, `Loader Version` | — | — |
+| Loader | — | — | `Loader` | — | — |
+| Loader version | — | — | `Loader Version` | — | — |
 | Entry point | — | — | — | — | `Main` |
 
-Plugins also print fields of their own, such as `API Version` and `Website` for
-Bukkit, or `Load` for Paper. `Client side only` appears only when the Forge mod
-declares it.
+Fabric, Forge, and NeoForge put the mod name on the first line of the block, not
+in a field. Bukkit, Bungee, and Paper have no separate id field; `Name` is both
+the id and the display name, while Velocity prints `ID` and `Name`. `Client side
+only` appears only when a Forge or NeoForge mod declares it.
+
+`Version` and `Description` use the same label in every loader, so they are not
+listed. The table does not cover every field: Fabric and Quilt also print
+`Sources` and `Homepage`, Forge prints `Display URL`, and Paper prints `Load`.
 
 ## JSON
 
-`--json` prints a flat object: `"type"` carries the loader id, and the fields of
-that loader sit at the top level. The keys come from the loader, not from a
-normalized schema.
+`--json` prints one object for one file. `"type"` is the loader id, and the rest
+of the object follows that loader's metadata format. The keys are the loader's
+own, so they differ between loaders.
 
 ```bash
 modcrawl metadata Chunky-Bukkit-1.5.66.jar --json
@@ -97,11 +112,16 @@ modcrawl metadata Chunky-Bukkit-1.5.66.jar --json
 }
 ```
 
-The id is the same value that `loader --json` reports: `fabric`, `quilt`,
-`forge`, `forge_legacy`, `neoforge`, `bukkit`, `paper`, `bungee`, or `velocity`.
+The `type` value is the loader id that [`loader`](/docs/loader) reports.
 
-Legacy Forge is the exception. `mcmod.info` describes a list of mods, so the
-object wraps them under `mods`:
+Forge, NeoForge, and legacy Forge always put their mods in a `mods` array,
+because the metadata file can describe more than one. Forge and NeoForge also
+keep file-level fields such as `loaderVersion` and `license` at the top level.
+Quilt nests `id` and `version` under `quilt_loader`, and fields such as `name`
+and `contributors` under `quilt_loader.metadata`.
+
+Legacy entries use `modid` and `name`; Forge and NeoForge entries use `modId` and
+`displayName`.
 
 ```json
 {
@@ -110,34 +130,26 @@ object wraps them under `mods`:
     {
       "modid": "appleskin",
       "name": "AppleSkin",
-      "version": "1.0.14",
-      "..."
+      "version": "1.0.14"
     }
   ]
 }
 ```
 
-The snippet is trimmed; real entries carry the remaining `mcmod.info` fields.
-
-Several files produce a JSON array instead of a single object.
+With several JARs, the output is an array.
 
 ## JARs without metadata
 
-A JAR with no loader metadata, and no embedded JAR that carries some, fails for
-that file, and the command exits with status 1:
+If a JAR has no loader metadata and no embedded JAR with metadata, the command
+reports the error on standard error and exits with status 1:
 
 ```text
 $ modcrawl metadata library.jar
 library.jar: Unsupported metadata format for library.jar
 ```
 
-With several files, the failure does not stop the run: the remaining files are
-still printed, and the exit status reports that something failed.
+## Related
 
-## Shell JARs
-
-JarJar-style shells keep the real mod inside an embedded JAR. When the outer
-archive has no metadata of its own, `metadata` reads the first embedded JAR that
-carries some, so the block describes the inner mod.
-
-<!-- TODO: link to /docs/loader and /docs/dep once those pages exist. -->
+- [`loader`](/docs/loader): the platform that owns the JAR.
+- [`dep`](/docs/dep): the dependencies the metadata declares.
+- [`side`](/docs/side): the side the metadata implies.

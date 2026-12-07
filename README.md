@@ -36,36 +36,15 @@ It helps you quickly answer the everyday questions that pop up while building or
 ## Quickstart
 
 ```bash
-# Detect mod loader (NeoForge, Fabric, Forge, Paper, Velocity, etc.)
 modcrawl loader MyMod.jar
-
-# Read mod metadata (ID, version, authors, license, etc.)
 modcrawl metadata MyMod.jar
-
-# Analyze dependencies and find hidden or missing requirements
 modcrawl dep MyMod.jar
-
-# Classify mods and plugins as client, server, both, or unknown
 modcrawl side mods/
-
-# List all .class files inside a JAR with Java version and access flags
-modcrawl classes MyMod.jar
-
-# Search constant pools for references to classes, methods, fields, or strings
 modcrawl grep "net/minecraft/world" *.jar --quiet
-
-# Extract mixin targets or detect overlapping mixin conflicts across mods
-modcrawl mixins MyMod.jar
-modcrawl mixins --overlaps mods/
-
-# Find duplicate .class entries across multiple JARs causing classpath conflicts
+modcrawl mixins mods/ --overlaps
 modcrawl dupes *.jar
 
-# Scan recursively, limit depth, or exclude folders/files on any command
 modcrawl dep -r --exclude disabled mods/
-modcrawl dupes -r --depth 2 mods/
-
-# Output machine-readable JSON for scripting or piping
 modcrawl side mods/ --json | jq '.[] | select(.side == "client")'
 ```
 
@@ -84,13 +63,10 @@ modcrawl side mods/ --json | jq '.[] | select(.side == "client")'
 
 ### Common Options
 
-All commands accept files, directories, or standard input (`-`), and share directory scanning options:
-
-- **`-r, --recursive`**: Recursively scan subdirectories for JAR files.
-- **`--depth <N>`**: Limit recursion depth (implies `--recursive`; `1` = direct children only).
-- **`--exclude <PATTERN>`**: Skip files or directories matching a glob pattern (`*` matches any characters; repeatable).
-- **`-j, --json`**: Output structured JSON instead of human-readable tables.
-- **Piping / stdin**: Stream a JAR archive directly or pass newline-separated paths (`cat mod.jar | modcrawl loader -` or `find mods/ -name "*.jar" | modcrawl dep`).
+All commands accept files, directories, or standard input (`-`), and share the
+directory scanning and JSON options. See the
+[commands reference](docs/commands) for inputs, depth, exclusions, and exit
+status.
 
 ## TL;DR - Shut up and let me download
 
@@ -155,9 +131,9 @@ cargo add modcrawl
 ```rust
 use std::path::Path;
 
-use modcrawl::{analyze, classify, identify, read_metadata};
+use modcrawl::{analyze, classify, identify, read_metadata, Result};
 
-fn main() -> modcrawl::Result<()> {
+fn main() -> Result<()> {
     let jar = Path::new("MyMod.jar");
 
     println!("{}", identify(jar)?);

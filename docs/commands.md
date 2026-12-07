@@ -7,8 +7,9 @@ topics:
 section: "Getting Started"
 ---
 
-Each command tells you one thing about a JAR. They all accept files and
-directories, can read a list of paths from standard input, and support `--json`.
+Each command answers one kind of question about the JARs you give it. They all
+accept files and directories, can read a list of paths from standard input, and
+support `--json`.
 
 ## Commands
 
@@ -31,12 +32,11 @@ With no path, or with a lone `-`, the command reads standard input:
 
 - A JAR archive on the stream is read as one archive; anything else is read as
   a newline-separated list of paths.
-- Standard input is capped at 256 MB.
 - If standard input is a terminal, the command reports a usage error instead of
   waiting.
 
-`dupes` is the exception: it compares paths, so it accepts JAR paths or a piped
-list of paths, but not a JAR archive on standard input.
+`dupes` is the exception: it labels each archive by path, so it accepts JAR paths
+or a piped list of paths, but not a JAR archive on standard input.
 
 ## Directory scanning
 
@@ -60,27 +60,56 @@ go to standard error, so a piped JSON document stays clean.
 
 The shape depends on the command:
 
-| Command | One input | Several inputs |
+| Command | One JAR | Several JARs |
 | --- | --- | --- |
 | `metadata` | object | array |
 | `dep` | object | array |
-| `loader` | object when one file is named | array |
+| `loader` | object for a named file, array otherwise | array |
 | `side` | array | array |
 | `classes` | array | array |
 | `grep` | array | array |
 | `mixins` | array | array |
 | `dupes` | depends on the flags | depends on the flags |
 
-`classes`, `grep`, and `mixins` flatten their results: the JSON array has no
-field naming the source JAR. Classes from embedded JARs still carry their
-`<jar>!/<entry>` prefix.
+`classes`, `grep`, and `mixins` merge results from every input into one array,
+and an entry does not record which JAR it came from. Classes inside embedded
+JARs keep their `<jar>!/<entry>` prefix.
 
 `grep --limit` only truncates the text output; `--json` returns every match.
 `mixins --overlaps --json` returns the overlap report instead of the per-JAR
-entries. `dupes --count` wins over `--by-class` when both are combined with
-`--json`.
+entries. `dupes --count` wins over `--by-class`.
 
 Colors are stripped automatically when output is piped or redirected.
+
+## Errors
+
+An unreadable or invalid archive fails for that input and is reported on
+standard error. With several inputs the remaining files are still processed, and
+the command exits with status 1.
+
+`classes`, `grep`, and `mixins` skip a class file that cannot be parsed or that
+exceeds the 32 MB class-size limit, and print a warning with the class name and
+the reason:
+
+```text
+warning: MyMod.jar: 1 class file(s) could not be parsed
+  com/example/Broken.class: unexpected end of input
+```
+
+Without `--strict` the command still succeeds. With `--strict` it exits with
+status 1 after listing the classes it did parse.
+
+## Shell JARs
+
+JarJar-style shells keep the real mod inside an embedded JAR. When the outer
+archive has no metadata of its own, `loader`, `metadata`, and `dep` read the
+first embedded JAR that carries some, so the report describes the inner mod.
+
+## Limits
+
+- A metadata file is capped at 10 MB.
+- A class file is capped at 32 MB; larger classes are skipped.
+- Standard input is capped at 256 MB.
 
 ## Exit status
 
@@ -94,13 +123,5 @@ A broken pipe, such as `modcrawl metadata mods/ | head`, is not an error.
 
 ## Help
 
-```bash
-modcrawl --help
-modcrawl dep --help
-modcrawl --version
-```
-
-## Next
-
-Start with [`metadata`](/docs/metadata). It tells you what a JAR says about
-itself, and every other answer builds on that.
+`modcrawl --help` lists every command, `modcrawl <command> --help` lists its
+options, and `modcrawl --version` prints the version.
