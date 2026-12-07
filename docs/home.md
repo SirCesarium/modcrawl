@@ -8,7 +8,7 @@ section: "Getting Started"
 
 <script>
 	import Button from '#app/components/Button.svelte';
-	// import DocCard from '#app/docs/DocCard.svelte';
+	import DocCard from '#app/docs/DocCard.svelte';
 </script>
 
 ## Installation
@@ -72,41 +72,63 @@ For other architectures, like Linux ARM64, check
 cargo install modcrawl
 ```
 
-<!--
+
 ## Explore the docs
 
-Lorem ipsum
+Start with the command reference, then dig into the analysis each command performs.
 
-<div id="explore" class="mt-6 grid gap-3 sm:grid-cols-2">
+<div class="mt-6 grid gap-3 sm:grid-cols-2">
 	<DocCard
-		title="Loaders and metadata"
-		description="Which loader owns a jar, and what the mod says about itself."
+		href="/docs/commands"
+		title="Commands"
+		description="Shared inputs, scanning options, JSON shapes, and exit codes."
 	/>
 	<DocCard
+		href="/docs/loader"
+		title="Loaders"
+		description="Which loader or plugin platform owns a JAR, and why."
+	/>
+	<DocCard
+		href="/docs/metadata"
+		title="Metadata"
+		description="What a mod or plugin declares about itself, field by field."
+	/>
+	<DocCard
+		href="/docs/dep"
 		title="Dependencies"
-		description="Required and embedded dependencies, and what is missing from the folder."
+		description="Declared and bundled dependencies, and what is missing."
 	/>
 	<DocCard
+		href="/docs/side"
 		title="Sides"
-		description="Client, server, both, or unknown, and how each jar earns its label."
+		description="Client, server, both, or unknown, with the evidence behind it."
 	/>
 	<DocCard
+		href="/docs/classes"
 		title="Class files"
-		description="Every class, its Java version and access flags, and constant-pool searches."
+		description="Every class, its Java version and access flags."
 	/>
 	<DocCard
+		href="/docs/grep"
+		title="Grep"
+		description="Search constant pools for class, method, field, and string references."
+	/>
+	<DocCard
+		href="/docs/mixins"
 		title="Mixins"
-		description="Mixin targets and the targets shared by several mods."
+		description="Mixin targets and the targets shared by several JARs."
 	/>
 	<DocCard
+		href="/docs/dupes"
 		title="Duplicate classes"
-		description="Entries that collide on the classpath and the jars behind them."
+		description="Classes that collide on the classpath and the JARs behind them."
 	/>
 	<DocCard
+		href="/docs/rust"
 		title="Library"
-		description="The same analysis from Rust, or from JavaScript through the WASM package."
+		description="The same analysis from Rust, or from JavaScript through the WASM and npm packages."
 	/>
-</div> -->
+</div>
 
 ## Need help?
 
