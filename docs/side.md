@@ -83,5 +83,6 @@ you need it.
 ## Related
 
 - [`loader`](/docs/loader): the platform that owns the JAR.
+- [`filter`](/docs/filter): select JARs by loader and side.
 - [`metadata`](/docs/metadata): the fields the classification reads.
 - [`mixins`](/docs/mixins): the mixin targets behind the mixin fallback.

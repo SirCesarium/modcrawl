@@ -62,6 +62,7 @@ explain why CI may still pass.
 | `metadata` | `src/cmd/metadata.rs` | `metadata_json` |
 | `loader` | `src/cmd/loader.rs` | `identify` |
 | `side` | `src/cmd/side.rs` | `side_json` |
+| `filter` | `src/cmd/filter.rs` | `classify_json` |
 | `classes` | `src/cmd/classes.rs` | `classes_json` |
 | `grep` | `src/cmd/grep.rs` | `grep_json` |
 | `mixins` | `src/cmd/mixins.rs` | `mixins_json` |

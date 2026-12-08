@@ -77,6 +77,29 @@ pub fn side_json(data: &[u8]) -> StdResult<String, JsError> {
     )
 }
 
+/// Classify the loader and side from a ZIP/JAR byte buffer, returning JSON.
+///
+/// Returns an object such as `{"type":"fabric","side":"client"}`. This is the
+/// per-JAR datum the `filter` command selects on; a browser filters its own
+/// list of archives with it.
+///
+/// # Errors
+///
+/// Returns a JS exception when the data is not a valid ZIP archive or
+/// metadata is invalid.
+#[wasm_bindgen]
+pub fn classify_json(data: &[u8]) -> StdResult<String, JsError> {
+    let mut cursor = Cursor::new(data);
+
+    to_js(side::side_report_reader(&mut cursor).and_then(|report| {
+        serde_json::to_string(&serde_json::json!({
+            "type": report.mod_type,
+            "side": report.side,
+        }))
+        .map_err(Into::into)
+    }))
+}
+
 /// Read and parse metadata from a ZIP/JAR byte buffer, returning JSON.
 ///
 /// # Errors

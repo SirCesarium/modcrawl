@@ -19,6 +19,7 @@ support `--json`.
 | [`loader`](/docs/loader) | `t`, `ty`, `type` | Which loader or plugin platform owns the JAR? |
 | [`dep`](/docs/dep) | `d`, `deps`, `dependencies` | Which dependencies are declared, and which JARs are bundled? |
 | [`side`](/docs/side) | `sd` | Is it `client`, `server`, `both`, or `unknown`? |
+| [`filter`](/docs/filter) | — | Which JARs match this loader and side? |
 | [`classes`](/docs/classes) | `c`, `cls` | Which classes does it ship, and which Java version do they target? |
 | [`grep`](/docs/grep) | `g`, `search` | Which constant-pool entries contain this string? |
 | [`mixins`](/docs/mixins) | `m`, `mixin` | Which targets do its mixins touch, and which overlap across JARs? |
@@ -35,8 +36,9 @@ With no path, or with a lone `-`, the command reads standard input:
 - If standard input is a terminal, the command reports a usage error instead of
   waiting.
 
-`dupes` is the exception: it labels each archive by path, so it accepts JAR paths
-or a piped list of paths, but not a JAR archive on standard input.
+`dupes` and `filter` are exceptions: they label and act on archives by path, so
+they accept JAR paths or a piped list of paths, but not a JAR archive on
+standard input.
 
 ## Directory scanning
 
@@ -66,6 +68,7 @@ The shape depends on the command:
 | `dep` | object | array |
 | `loader` | object for a named file, array otherwise | array |
 | `side` | array | array |
+| `filter` | array | array |
 | `classes` | array | array |
 | `grep` | array | array |
 | `mixins` | array | array |

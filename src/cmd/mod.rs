@@ -1,6 +1,7 @@
 //! Command-line interface and per-command argument handling.
 
 mod dep;
+mod filter;
 mod loader;
 mod metadata;
 mod side;
@@ -60,6 +61,13 @@ enum Commands {
     #[command(aliases = &["sd"])]
     Side(side::Args),
 
+    /// Select JARs by loader and side, then print or act on them.
+    ///
+    /// Without `--loader` or `--side`, every JAR is selected. Repeating a flag
+    /// selects any of its values, and the two flags combine. Use `--paths`
+    /// for a plain list, or `--exec` to run a command on each match.
+    Filter(filter::Args),
+
     /// List all `.class` files inside a JAR with Java version and access flags.
     #[cfg(feature = "classfile")]
     #[command(aliases = &["c", "cls"])]
@@ -102,6 +110,7 @@ pub fn run() -> Result<()> {
         Commands::Metadata(args) => metadata::run(args),
         Commands::Loader(args) => loader::run(args),
         Commands::Side(args) => side::run(args),
+        Commands::Filter(args) => filter::run(args),
         #[cfg(feature = "classfile")]
         Commands::Classes(args) => classes::run(args),
         #[cfg(feature = "classfile")]

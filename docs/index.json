@@ -10,6 +10,7 @@
       "loader",
       "dep",
       "side",
+      "filter",
       "classes",
       "grep",
       "mixins",

@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `modcrawl filter`: select JARs by detected loader and side, print only their
+  paths (`--paths`, `-0`), or run a command once per match (`--exec`), without
+  `jq` or `xargs`.
+- The `classify_json` WebAssembly export, returning a JAR's loader and side.
+
 ## [1.0.0-rc.1] - 2026-12-07
 
 The 1.0 release freezes the public API. The changes below are the breaking

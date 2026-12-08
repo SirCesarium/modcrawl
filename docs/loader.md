@@ -119,4 +119,5 @@ The `type` values are the ids listed above, plus `unknown`:
 
 - [`metadata`](/docs/metadata): what the detected platform declares.
 - [`side`](/docs/side): where the detected mod or plugin runs.
+- [`filter`](/docs/filter): select JARs by loader and side.
 - [`dep`](/docs/dep): what the detected mod or plugin needs.

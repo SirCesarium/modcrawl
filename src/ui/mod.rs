@@ -4,6 +4,7 @@
 pub(crate) mod classes;
 pub(crate) mod deps;
 pub(crate) mod dupes;
+pub(crate) mod filter;
 pub(crate) mod grep;
 pub(crate) mod lines;
 pub(crate) mod loader;
@@ -17,6 +18,7 @@ pub(crate) mod text;
 pub(crate) use classes::render as render_classes;
 pub(crate) use deps::render as render_deps;
 pub(crate) use dupes::render as render_dupes;
+pub(crate) use filter::render as render_filter;
 pub(crate) use grep::{more_matches, render as render_grep};
 #[cfg(feature = "classfile")]
 pub(crate) use lines::skipped_classes;

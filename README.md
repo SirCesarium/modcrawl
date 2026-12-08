@@ -45,7 +45,9 @@ modcrawl mixins mods/ --overlaps
 modcrawl dupes *.jar
 
 modcrawl dep -r --exclude disabled mods/
-modcrawl side mods/ --json | jq '.[] | select(.side == "client")'
+modcrawl filter mods/ --loader fabric --side client
+modcrawl filter mods/ --side client --paths
+modcrawl filter mods/ --loader fabric --exec mv -v -- {} {}.disabled
 ```
 
 ## CLI Commands
@@ -56,6 +58,7 @@ modcrawl side mods/ --json | jq '.[] | select(.side == "client")'
 | `metadata` | `meta`, `md` | Extract mod and plugin metadata (name, ID, version, authors, etc.) | `-j`, `--json` |
 | `loader` | `t`, `ty`, `type` | Detect mod loader or server plugin platform | `-j`, `--json` |
 | `side` | `sd` | Classify mods and plugins as `client`, `server`, `both`, or `unknown` | `-j`, `--json` |
+| `filter` | — | Select JARs by loader and side, print their paths, or run a command on each match | `--loader`, `--side`, `--paths`, `-0`, `--exec`, `-j`, `--json` |
 | `classes` | `c`, `cls` | List all `.class` files with Java classfile version and access flags | `--strict`, `-j`, `--json` |
 | `grep` | `g`, `search` | Search strings in constant pools of `.class` files | `-q`, `--quiet`, `--limit <N>`, `--strict`, `-j`, `--json` |
 | `mixins` | `m`, `mixin` | Extract `@Mixin` targets or detect overlapping conflicts across JARs | `-o`, `--overlaps`, `-q`, `--quiet`, `--strict`, `-j`, `--json` |

@@ -51,6 +51,7 @@ else.
 | `identify_json` | `(data: Uint8Array) => string` | JSON id, such as `"fabric"`. |
 | `side` | `(data: Uint8Array) => string` | `client`, `server`, `both`, or `unknown`. |
 | `side_json` | `(data: Uint8Array) => string` | JSON string, such as `"client"`. |
+| `classify_json` | `(data: Uint8Array) => string` | JSON object with `type` and `side`. |
 | `metadata_json` | `(data: Uint8Array) => string` | JSON object. |
 | `deps_json` | `(data: Uint8Array, include_jij: boolean) => string` | JSON object. |
 | `classes_json` | `(data: Uint8Array) => string` | JSON array. |
@@ -60,7 +61,8 @@ else.
 | `dupes_json` | `(names: string[], jars: Array<any>, by_class: boolean) => string` | JSON array. |
 
 `identify` and `side` are the only text exports. Prefer `identify_json` and
-`side_json` when the caller needs the stable machine value.
+`side_json` when the caller needs the stable machine value, or `classify_json`
+when it needs the loader and side together.
 
 The generated TypeScript declaration types the multi-JAR `jars` parameter as
 `any[]`. Pass an array of `Uint8Array` values.
