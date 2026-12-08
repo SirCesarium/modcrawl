@@ -84,7 +84,8 @@ enum Commands {
     ///
     /// Looks for `SpongePowered` `@Mixin` annotations to find which classes
     /// are being mixed into by each class in the JAR, or detects overlapping
-    /// targets across multiple JARs with `--overlaps`.
+    /// targets with `--overlaps` and method-level injector conflicts with
+    /// `--conflicts`.
     #[cfg(feature = "classfile")]
     #[command(aliases = &["m", "mixin"])]
     Mixins(mixins::Args),

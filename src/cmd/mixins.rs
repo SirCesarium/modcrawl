@@ -8,7 +8,9 @@ use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
 use crate::cmd::{ScanArgs, Source, collect_sources};
-use crate::core::classfile::{self, group_mixin_overlaps};
+use crate::core::classfile::{
+    self, group_mixin_conflicts, group_mixin_overlaps, group_mixin_pairs,
+};
 use crate::error::{Error, Result};
 use crate::ui;
 
@@ -43,6 +45,14 @@ pub struct Args {
     )]
     pub overlaps: bool,
 
+    /// Group `--overlaps` output by JAR pair instead of by target.
+    #[arg(long, requires = "overlaps")]
+    pub pairs: bool,
+
+    /// Report method-level injections into the same target method.
+    #[arg(long, conflicts_with = "overlaps")]
+    pub conflicts: bool,
+
     /// Fail if any class file cannot be parsed instead of skipping it.
     #[arg(
         long,
@@ -62,6 +72,11 @@ pub struct Args {
 /// Returns an error if a JAR cannot be read.
 pub fn run(args: &Args) -> Result<()> {
     let sources = collect_sources(&args.path, &args.scan.options())?;
+
+    if args.conflicts {
+        return run_conflicts(args, &sources);
+    }
+
     let multi = sources.len() > 1;
     let mut total_entries = 0usize;
     // (jar_label, MixinEntry) pairs accumulated for overlap detection.
@@ -129,7 +144,25 @@ pub fn run(args: &Args) -> Result<()> {
 
     if args.overlaps {
         let overlaps = group_mixin_overlaps(&all_labelled);
-        if args.json {
+
+        if args.pairs {
+            let pairs = group_mixin_pairs(&overlaps);
+
+            if args.json {
+                println!("{}", to_string_pretty(&pairs)?);
+            } else if args.quiet {
+                for pair in &pairs {
+                    println!(
+                        "{} <-> {}\t{}",
+                        pair.jar_a,
+                        pair.jar_b,
+                        pair.shared_targets.len()
+                    );
+                }
+            } else {
+                ui::render_mixin_pairs(&pairs);
+            }
+        } else if args.json {
             println!("{}", to_string_pretty(&overlaps)?);
         } else if args.quiet {
             for o in &overlaps {
@@ -142,6 +175,64 @@ pub fn run(args: &Args) -> Result<()> {
         println!("{}", to_string_pretty(&all_entries)?);
     } else if total_entries == 0 && !sources.is_empty() && !failed {
         ui::no_results("No mixins found.");
+    }
+
+    if failed {
+        return Err(Error::Failed);
+    }
+
+    if args.strict && skipped > 0 {
+        return Err(Error::ClassFile(format!(
+            "{skipped} class file(s) could not be parsed"
+        )));
+    }
+
+    Ok(())
+}
+
+/// Scan method-level injections and report the methods targeted by more than
+/// one JAR.
+fn run_conflicts(args: &Args, sources: &[Source]) -> Result<()> {
+    let mut entries = Vec::new();
+    let mut skipped = 0usize;
+    let mut failed = false;
+
+    for source in sources {
+        let scan = match source {
+            Source::Path(path) => classfile::scan_mixin_injections(path),
+            Source::Archive(data) => {
+                classfile::scan_mixin_injections_reader(&mut Cursor::new(data.as_slice()))
+            }
+        };
+        let scan = match scan {
+            Ok(scan) => scan,
+            Err(e) => {
+                ui::file_error(&source.label(), &e);
+                failed = true;
+                continue;
+            }
+        };
+
+        if !scan.skipped.is_empty() {
+            ui::skipped_classes(&source.label(), &scan.skipped);
+            skipped += scan.skipped.len();
+        }
+
+        for injection in scan.items {
+            entries.push((source.label(), injection));
+        }
+    }
+
+    let conflicts = group_mixin_conflicts(&entries);
+
+    if args.json {
+        println!("{}", to_string_pretty(&conflicts)?);
+    } else if args.quiet {
+        for conflict in &conflicts {
+            println!("{}#{}", conflict.target, conflict.method);
+        }
+    } else {
+        ui::render_mixin_conflicts(&conflicts);
     }
 
     if failed {
@@ -188,6 +279,8 @@ mod tests {
             quiet: false,
             json: false,
             overlaps: false,
+            pairs: false,
+            conflicts: false,
             strict: true,
             scan: ScanArgs::default(),
         };
@@ -210,6 +303,8 @@ mod tests {
             quiet: false,
             json: true,
             overlaps: true,
+            pairs: false,
+            conflicts: false,
             strict: false,
             scan: ScanArgs::default(),
         };

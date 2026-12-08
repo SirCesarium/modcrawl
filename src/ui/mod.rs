@@ -29,5 +29,7 @@ pub(crate) use loader::{
 };
 pub(crate) use metadata::render as render_metadata;
 pub(crate) use mixins::render as render_mixins;
+pub(crate) use mixins::render_mixin_conflicts;
+pub(crate) use mixins::render_mixin_pairs;
 pub(crate) use mixins::render_overlaps as render_mixin_overlaps;
 pub(crate) use side::{render as render_side, render_one as render_side_one};

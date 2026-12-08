@@ -5,13 +5,14 @@
 //! too, and every report points at them as `<jar>!/<entry>`.
 
 use std::any::Any;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Seek};
 use std::panic;
 use std::path::Path;
 
 use java_class_rs::{
-    ClassAccessFlags, ClassFile, ConstantPoolEntry, ElementValue, ParsedAttribute, get_entry,
-    get_utf8, parse_classfile, parse_specialized_attribute,
+    Annotation, ClassAccessFlags, ClassFile, ConstantPoolEntry, ElementValue, ParsedAttribute,
+    get_entry, get_utf8, parse_classfile, parse_specialized_attribute,
 };
 use serde::Serialize;
 use zipcrawl::ZipManager;
@@ -113,6 +114,60 @@ pub struct OverlapEntry {
     pub mixin_class: String,
 }
 
+/// A method-level mixin injection: which injector targets which method.
+#[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
+pub struct MixinInjection {
+    /// Internal name of the mixin class.
+    pub mixin_class: String,
+    /// Internal name of the class being mixed into.
+    pub target: String,
+    /// Injector annotation, such as `Inject` or `Overwrite`.
+    pub annotation: String,
+    /// Target method name, without its descriptor.
+    pub method: String,
+    /// Injection point rendered from `@At`, when the annotation declares one.
+    pub at: Option<String>,
+}
+
+/// One JAR's contribution to a [`MixinConflict`].
+#[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
+pub struct ConflictInjection {
+    /// Label of the JAR that contains the mixin class.
+    pub jar: String,
+    /// Internal name of the mixin class.
+    pub mixin_class: String,
+    /// Injector annotation, such as `Inject` or `Overwrite`.
+    pub annotation: String,
+    /// Injection point rendered from `@At`, when present.
+    pub at: Option<String>,
+}
+
+/// Two or more JARs injecting into the same method of the same target class.
+#[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
+pub struct MixinConflict {
+    /// Internal name of the targeted class.
+    pub target: String,
+    /// Target method name shared by the injections.
+    pub method: String,
+    /// Every injection into that method, ordered by JAR then mixin class.
+    pub injections: Vec<ConflictInjection>,
+}
+
+/// Two JARs that mix into shared targets, with the targets they share.
+#[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
+pub struct MixinPairOverlap {
+    /// First JAR in the pair, ordered lexicographically.
+    pub jar_a: String,
+    /// Second JAR in the pair.
+    pub jar_b: String,
+    /// Targets both JARs mix into.
+    pub shared_targets: Vec<String>,
+}
+
 /// Group `(jar_label, MixinEntry)` pairs by target and return only those
 /// targets that are mixed into by classes from more than one JAR.
 ///
@@ -120,8 +175,6 @@ pub struct OverlapEntry {
 /// sorted by JAR label then by mixin class name.
 #[must_use]
 pub fn group_mixin_overlaps(entries: &[(String, MixinEntry)]) -> Vec<MixinOverlap> {
-    use std::collections::BTreeMap;
-
     let mut by_target: BTreeMap<&str, Vec<OverlapEntry>> = BTreeMap::new();
 
     for (jar, entry) in entries {
@@ -150,6 +203,101 @@ pub fn group_mixin_overlaps(entries: &[(String, MixinEntry)]) -> Vec<MixinOverla
             }
         })
         .collect()
+}
+
+/// Group overlapping targets into unordered JAR pairs.
+///
+/// A target mixed into by three JARs contributes to all three pairs. Pairs are
+/// sorted by the number of shared targets, then by JAR label.
+#[must_use]
+pub fn group_mixin_pairs(overlaps: &[MixinOverlap]) -> Vec<MixinPairOverlap> {
+    let mut pairs: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+
+    for overlap in overlaps {
+        let mut jars: Vec<&str> = overlap
+            .mixins
+            .iter()
+            .map(|mixin| mixin.jar.as_str())
+            .collect();
+        jars.sort_unstable();
+        jars.dedup();
+
+        for (index, &first) in jars.iter().enumerate() {
+            for &second in &jars[index + 1..] {
+                pairs
+                    .entry((first.to_owned(), second.to_owned()))
+                    .or_default()
+                    .insert(overlap.target.clone());
+            }
+        }
+    }
+
+    let mut pairs: Vec<MixinPairOverlap> = pairs
+        .into_iter()
+        .map(|((jar_a, jar_b), targets)| MixinPairOverlap {
+            jar_a,
+            jar_b,
+            shared_targets: targets.into_iter().collect(),
+        })
+        .collect();
+
+    pairs.sort_by(|a, b| {
+        b.shared_targets
+            .len()
+            .cmp(&a.shared_targets.len())
+            .then(a.jar_a.cmp(&b.jar_a))
+            .then(a.jar_b.cmp(&b.jar_b))
+    });
+
+    pairs
+}
+
+/// Group method-level injections by target class and method.
+///
+/// Only keys touched by more than one JAR are returned. Two mixins from the
+/// same JAR are not a conflict: the mod author can coordinate them.
+#[must_use]
+pub fn group_mixin_conflicts(entries: &[(String, MixinInjection)]) -> Vec<MixinConflict> {
+    let mut by_method: BTreeMap<(String, String), Vec<ConflictInjection>> = BTreeMap::new();
+
+    for (jar, injection) in entries {
+        by_method
+            .entry((injection.target.clone(), injection.method.clone()))
+            .or_default()
+            .push(ConflictInjection {
+                jar: jar.clone(),
+                mixin_class: injection.mixin_class.clone(),
+                annotation: injection.annotation.clone(),
+                at: injection.at.clone(),
+            });
+    }
+
+    let mut conflicts: Vec<MixinConflict> = by_method
+        .into_iter()
+        .filter(|(_, injections)| {
+            let mut jars: Vec<&str> = injections.iter().map(|entry| entry.jar.as_str()).collect();
+            jars.sort_unstable();
+            jars.dedup();
+            jars.len() > 1
+        })
+        .map(|((target, method), mut injections)| {
+            injections.sort_by(|a, b| {
+                a.jar
+                    .cmp(&b.jar)
+                    .then(a.mixin_class.cmp(&b.mixin_class))
+                    .then(a.annotation.cmp(&b.annotation))
+            });
+
+            MixinConflict {
+                target,
+                method,
+                injections,
+            }
+        })
+        .collect();
+
+    conflicts.sort_by(|a, b| a.target.cmp(&b.target).then(a.method.cmp(&b.method)));
+    conflicts
 }
 
 /// List all `.class` files in a JAR with basic metadata.
@@ -297,6 +445,65 @@ pub fn scan_mixins(path: &Path) -> Result<ClassScan<MixinEntry>> {
 pub fn scan_mixins_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinEntry>> {
     let mut manager = ZipManager::from_reader(reader)?;
     mixins_impl(&mut manager)
+}
+
+/// Extract method-level mixin injections from a JAR on disk.
+///
+/// # Errors
+///
+/// Returns an error if the JAR cannot be read.
+pub fn scan_mixin_injections(path: &Path) -> Result<ClassScan<MixinInjection>> {
+    let mut manager = ZipManager::new(path)?;
+    mixin_injections_impl(&mut manager)
+}
+
+/// Extract method-level mixin injections from a JAR supplied by a `Read`
+/// source.
+///
+/// # Errors
+///
+/// Returns an error if the JAR cannot be read.
+pub fn scan_mixin_injections_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinInjection>> {
+    let mut manager = ZipManager::from_reader(reader)?;
+    mixin_injections_impl(&mut manager)
+}
+
+/// Find method-level mixin conflicts across multiple JARs on disk.
+///
+/// # Errors
+///
+/// Returns an error if any JAR cannot be read.
+pub fn find_mixin_conflicts(paths: &[&Path]) -> Result<Vec<MixinConflict>> {
+    let mut entries = Vec::new();
+
+    for &path in paths {
+        let label = path.to_string_lossy().into_owned();
+        for injection in scan_mixin_injections(path)?.items {
+            entries.push((label.clone(), injection));
+        }
+    }
+
+    Ok(group_mixin_conflicts(&entries))
+}
+
+/// Find method-level mixin conflicts across in-memory JARs labeled by name.
+///
+/// # Errors
+///
+/// Returns an error if any buffer is not a valid ZIP archive.
+pub fn find_mixin_conflicts_buffers(jars: &[(&str, &[u8])]) -> Result<Vec<MixinConflict>> {
+    let mut entries = Vec::new();
+
+    for &(label, bytes) in jars {
+        let mut cursor = Cursor::new(bytes);
+        let mut manager = ZipManager::from_reader(&mut cursor)?;
+
+        for injection in mixin_injections_impl(&mut manager)?.items {
+            entries.push((label.to_owned(), injection));
+        }
+    }
+
+    Ok(group_mixin_conflicts(&entries))
 }
 
 /// Find overlapping mixin targets across multiple JARs on disk.
@@ -588,90 +795,283 @@ fn mixins_impl<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<ClassScan<
 }
 
 fn extract_mixin_targets(cf: &ClassFile, class_name: &str) -> Vec<MixinEntry> {
-    let mut results = Vec::new();
+    let mixin_class = mixin_class_name(class_name);
+
+    class_mixin_targets(cf)
+        .into_iter()
+        .map(|target| MixinEntry {
+            mixin_class: mixin_class.clone(),
+            target,
+        })
+        .collect()
+}
+
+/// Turn an entry label into the internal name of its class.
+///
+/// The entry keeps its `<jar>!/` prefix for classes from embedded JARs, but the
+/// `.class` suffix belongs to the archive, not to the class name.
+fn mixin_class_name(label: &str) -> String {
+    label.strip_suffix(".class").unwrap_or(label).to_owned()
+}
+
+fn class_mixin_targets(cf: &ClassFile) -> Vec<String> {
+    let mut targets = Vec::new();
 
     for attr in &cf.attributes {
         let parsed = parse_specialized_attribute(attr, &cf.constant_pool);
-        match parsed {
-            ParsedAttribute::RuntimeVisibleAnnotations(ref anns)
-            | ParsedAttribute::RuntimeInvisibleAnnotations(ref anns) => {
-                for ann in &anns.annotations {
-                    let Some(ann_type) = resolve_utf8(&cf.constant_pool, ann.type_index) else {
-                        continue;
-                    };
-                    if !is_mixin_annotation(&ann_type) {
-                        continue;
-                    }
-                    for (name_idx, value) in &ann.element_value_pairs {
-                        let Some(elem_name) = resolve_utf8(&cf.constant_pool, *name_idx) else {
-                            continue;
-                        };
-                        if elem_name != "value" && elem_name != "targets" {
-                            continue;
-                        }
-                        match value {
-                            ElementValue::Class { class_info_index } => {
-                                if let Some(target) =
-                                    resolve_class_descriptor(&cf.constant_pool, *class_info_index)
-                                {
-                                    results.push(MixinEntry {
-                                        mixin_class: class_name.to_string(),
-                                        target,
-                                    });
-                                }
-                            }
-                            ElementValue::String { const_value_index } => {
-                                if let Some(target) =
-                                    resolve_utf8(&cf.constant_pool, *const_value_index)
-                                {
-                                    results.push(MixinEntry {
-                                        mixin_class: class_name.to_string(),
-                                        target,
-                                    });
-                                }
-                            }
-                            ElementValue::Array { values } => {
-                                for val in values {
-                                    match val {
-                                        ElementValue::Class { class_info_index } => {
-                                            if let Some(target) = resolve_class_descriptor(
-                                                &cf.constant_pool,
-                                                *class_info_index,
-                                            ) {
-                                                results.push(MixinEntry {
-                                                    mixin_class: class_name.to_string(),
-                                                    target,
-                                                });
-                                            }
-                                        }
-                                        ElementValue::String { const_value_index } => {
-                                            if let Some(target) =
-                                                resolve_utf8(&cf.constant_pool, *const_value_index)
-                                            {
-                                                results.push(MixinEntry {
-                                                    mixin_class: class_name.to_string(),
-                                                    target,
-                                                });
-                                            }
-                                        }
-                                        _ => {}
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
+        let (ParsedAttribute::RuntimeVisibleAnnotations(ref anns)
+        | ParsedAttribute::RuntimeInvisibleAnnotations(ref anns)) = parsed
+        else {
+            continue;
+        };
+
+        for ann in &anns.annotations {
+            let Some(ann_type) = resolve_utf8(&cf.constant_pool, ann.type_index) else {
+                continue;
+            };
+
+            if !is_mixin_annotation(&ann_type) {
+                continue;
+            }
+
+            for (name_idx, value) in &ann.element_value_pairs {
+                let Some(elem_name) = resolve_utf8(&cf.constant_pool, *name_idx) else {
+                    continue;
+                };
+
+                if elem_name == "value" || elem_name == "targets" {
+                    collect_mixin_targets(&cf.constant_pool, value, &mut targets);
                 }
             }
-            _ => {}
         }
     }
 
-    results
+    targets
+}
+
+fn collect_mixin_targets(
+    cp: &[ConstantPoolEntry],
+    value: &ElementValue,
+    targets: &mut Vec<String>,
+) {
+    match value {
+        ElementValue::Class { class_info_index } => {
+            if let Some(target) = resolve_class_descriptor(cp, *class_info_index)
+                && !targets.contains(&target)
+            {
+                targets.push(target);
+            }
+        }
+        ElementValue::String { const_value_index } => {
+            if let Some(target) = resolve_utf8(cp, *const_value_index)
+                && !targets.contains(&target)
+            {
+                targets.push(target);
+            }
+        }
+        ElementValue::Array { values } => {
+            for value in values {
+                collect_mixin_targets(cp, value, targets);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn mixin_injections_impl<R: Read + Seek>(
+    manager: &mut ZipManager<R>,
+) -> Result<ClassScan<MixinInjection>> {
+    scan_jar(manager, "", &mut extract_mixin_injections)
+}
+
+fn extract_mixin_injections(cf: &ClassFile, class_name: &str) -> Vec<MixinInjection> {
+    let targets = class_mixin_targets(cf);
+    if targets.is_empty() {
+        return Vec::new();
+    }
+
+    let mut injections = Vec::new();
+    let mixin_class = mixin_class_name(class_name);
+
+    for method in &cf.methods {
+        let Some(method_name) = resolve_utf8(&cf.constant_pool, method.name_index) else {
+            continue;
+        };
+
+        for attr in &method.attributes {
+            let parsed = parse_specialized_attribute(attr, &cf.constant_pool);
+            let (ParsedAttribute::RuntimeVisibleAnnotations(ref anns)
+            | ParsedAttribute::RuntimeInvisibleAnnotations(ref anns)) = parsed
+            else {
+                continue;
+            };
+
+            for ann in &anns.annotations {
+                let Some(ann_type) = resolve_utf8(&cf.constant_pool, ann.type_index) else {
+                    continue;
+                };
+                let Some(annotation) = injection_annotation(&ann_type) else {
+                    continue;
+                };
+
+                let methods = if annotation == "Overwrite" {
+                    vec![normalize_method(&method_name)]
+                } else {
+                    injection_methods(ann, &cf.constant_pool)
+                };
+                if methods.is_empty() {
+                    continue;
+                }
+
+                let at = injection_point(ann, &cf.constant_pool);
+
+                for target in &targets {
+                    for method in &methods {
+                        injections.push(MixinInjection {
+                            mixin_class: mixin_class.clone(),
+                            target: target.clone(),
+                            annotation: annotation.to_owned(),
+                            method: method.clone(),
+                            at: at.clone(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    injections
 }
 
 fn is_mixin_annotation(descriptor: &str) -> bool {
     descriptor == "Lorg/spongepowered/asm/mixin/Mixin;"
+}
+
+/// Method-level annotations that inject code into a target method.
+fn injection_annotation(descriptor: &str) -> Option<&'static str> {
+    match descriptor {
+        "Lorg/spongepowered/asm/mixin/injection/Inject;" => Some("Inject"),
+        "Lorg/spongepowered/asm/mixin/injection/Redirect;" => Some("Redirect"),
+        "Lorg/spongepowered/asm/mixin/injection/ModifyArg;" => Some("ModifyArg"),
+        "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;" => Some("ModifyArgs"),
+        "Lorg/spongepowered/asm/mixin/injection/ModifyVariable;" => Some("ModifyVariable"),
+        "Lorg/spongepowered/asm/mixin/injection/ModifyConstant;" => Some("ModifyConstant"),
+        "Lorg/spongepowered/asm/mixin/Overwrite;" => Some("Overwrite"),
+        "Lcom/llamalad7/mixinextras/injector/WrapOperation;" => Some("WrapOperation"),
+        "Lcom/llamalad7/mixinextras/injector/WrapWithCondition;" => Some("WrapWithCondition"),
+        "Lcom/llamalad7/mixinextras/injector/ModifyReturnValue;" => Some("ModifyReturnValue"),
+        "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;" => {
+            Some("ModifyExpressionValue")
+        }
+        _ => None,
+    }
+}
+
+/// Annotation element named `name`, resolved through the constant pool.
+fn annotation_element<'a>(
+    annotation: &'a Annotation,
+    cp: &[ConstantPoolEntry],
+    name: &str,
+) -> Option<&'a ElementValue> {
+    annotation
+        .element_value_pairs
+        .iter()
+        .find(|(name_index, _)| resolve_utf8(cp, *name_index).as_deref() == Some(name))
+        .map(|(_, value)| value)
+}
+
+fn injection_methods(annotation: &Annotation, cp: &[ConstantPoolEntry]) -> Vec<String> {
+    let Some(value) = annotation_element(annotation, cp, "method") else {
+        return Vec::new();
+    };
+
+    let mut methods = Vec::new();
+    collect_method_strings(cp, value, &mut methods);
+    methods.retain(|method| !method.is_empty());
+    methods.sort_unstable();
+    methods.dedup();
+    methods
+}
+
+fn collect_method_strings(
+    cp: &[ConstantPoolEntry],
+    value: &ElementValue,
+    methods: &mut Vec<String>,
+) {
+    match value {
+        ElementValue::String { const_value_index } => {
+            if let Some(method) = resolve_utf8(cp, *const_value_index) {
+                methods.push(normalize_method(&method));
+            }
+        }
+        ElementValue::Array { values } => {
+            for value in values {
+                collect_method_strings(cp, value, methods);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Drop a descriptor so `tick` and `tick(Lnet/minecraft/world/level/Level;)V`
+/// compare equal across mods.
+fn normalize_method(method: &str) -> String {
+    method
+        .split(['(', ' '])
+        .next()
+        .unwrap_or(method)
+        .trim()
+        .to_owned()
+}
+
+fn injection_point(annotation: &Annotation, cp: &[ConstantPoolEntry]) -> Option<String> {
+    let value = annotation_element(annotation, cp, "at")?;
+    let mut points = Vec::new();
+    collect_injection_points(cp, value, &mut points);
+
+    if points.is_empty() {
+        None
+    } else {
+        Some(points.join(", "))
+    }
+}
+
+fn collect_injection_points(
+    cp: &[ConstantPoolEntry],
+    value: &ElementValue,
+    points: &mut Vec<String>,
+) {
+    match value {
+        ElementValue::AnnotationType { annotation } => {
+            let point = annotation_element(annotation, cp, "value").and_then(|value| {
+                if let ElementValue::String { const_value_index } = value {
+                    resolve_utf8(cp, *const_value_index)
+                } else {
+                    None
+                }
+            });
+            let target = annotation_element(annotation, cp, "target").and_then(|value| {
+                if let ElementValue::String { const_value_index } = value {
+                    resolve_utf8(cp, *const_value_index)
+                } else {
+                    None
+                }
+            });
+
+            match (point, target) {
+                (Some(point), Some(target)) => points.push(format!("{point} {target}")),
+                (Some(point), None) => points.push(point),
+                (None, Some(target)) => points.push(target),
+                (None, None) => {}
+            }
+        }
+        ElementValue::Array { values } => {
+            for value in values {
+                collect_injection_points(cp, value, points);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn resolve_class_descriptor(cp: &[ConstantPoolEntry], index: u16) -> Option<String> {
@@ -1114,5 +1514,110 @@ mod tests {
     #[test]
     fn find_mixin_overlaps_buffers_empty() {
         assert!(find_mixin_overlaps_buffers(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn mixin_class_name_drops_the_entry_suffix() {
+        assert_eq!(mixin_class_name("a/B.class"), "a/B");
+        assert_eq!(mixin_class_name("a.jar!/a/B.class"), "a.jar!/a/B");
+    }
+
+    fn overlap(target: &str, jar: &str, mixin_class: &str) -> MixinOverlap {
+        MixinOverlap {
+            target: target.to_owned(),
+            mixins: vec![OverlapEntry {
+                jar: jar.to_owned(),
+                mixin_class: mixin_class.to_owned(),
+            }],
+        }
+    }
+
+    #[test]
+    fn group_mixin_pairs_collects_shared_targets_per_jar_pair() {
+        let overlaps = vec![
+            MixinOverlap {
+                target: "net/minecraft/Foo".to_owned(),
+                mixins: vec![
+                    OverlapEntry {
+                        jar: "a.jar".to_owned(),
+                        mixin_class: "MixA".to_owned(),
+                    },
+                    OverlapEntry {
+                        jar: "b.jar".to_owned(),
+                        mixin_class: "MixB".to_owned(),
+                    },
+                ],
+            },
+            MixinOverlap {
+                target: "net/minecraft/Bar".to_owned(),
+                mixins: vec![
+                    OverlapEntry {
+                        jar: "a.jar".to_owned(),
+                        mixin_class: "MixA".to_owned(),
+                    },
+                    OverlapEntry {
+                        jar: "b.jar".to_owned(),
+                        mixin_class: "MixB".to_owned(),
+                    },
+                ],
+            },
+            overlap("net/minecraft/Baz", "a.jar", "MixA"),
+        ];
+
+        let pairs = group_mixin_pairs(&overlaps);
+
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].jar_a, "a.jar");
+        assert_eq!(pairs[0].jar_b, "b.jar");
+        assert_eq!(
+            pairs[0].shared_targets,
+            ["net/minecraft/Bar", "net/minecraft/Foo"]
+        );
+    }
+
+    fn injection(
+        jar: &str,
+        mixin_class: &str,
+        annotation: &str,
+        at: Option<&str>,
+    ) -> (String, MixinInjection) {
+        (
+            jar.to_owned(),
+            MixinInjection {
+                mixin_class: mixin_class.to_owned(),
+                target: "net/minecraft/Foo".to_owned(),
+                annotation: annotation.to_owned(),
+                method: "tick".to_owned(),
+                at: at.map(str::to_owned),
+            },
+        )
+    }
+
+    #[test]
+    fn group_mixin_conflicts_requires_two_jars_on_the_same_method() {
+        let entries = vec![
+            injection("a.jar", "MixA", "Inject", Some("HEAD")),
+            injection("b.jar", "MixB", "Redirect", None),
+            injection("a.jar", "MixA", "ModifyArg", None),
+        ];
+
+        let conflicts = group_mixin_conflicts(&entries);
+
+        assert_eq!(conflicts.len(), 1);
+        assert_eq!(conflicts[0].target, "net/minecraft/Foo");
+        assert_eq!(conflicts[0].method, "tick");
+        assert_eq!(conflicts[0].injections.len(), 3);
+        assert_eq!(conflicts[0].injections[0].jar, "a.jar");
+        assert_eq!(conflicts[0].injections[0].at.as_deref(), Some("HEAD"));
+    }
+
+    #[test]
+    fn group_mixin_conflicts_ignores_one_jar_injecting_twice() {
+        let entries = vec![
+            injection("a.jar", "MixA", "Inject", Some("HEAD")),
+            injection("a.jar", "MixB", "ModifyArg", None),
+        ];
+
+        assert!(group_mixin_conflicts(&entries).is_empty());
     }
 }

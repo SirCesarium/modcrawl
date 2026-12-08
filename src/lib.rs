@@ -40,9 +40,12 @@ pub use error::{Error, Result};
 
 #[cfg(feature = "classfile")]
 pub use core::classfile::{
-    ClassEntry, ClassScan, ConflictEntry, DupEntry, GrepMatch, MixinEntry, MixinOverlap,
-    OverlapEntry, SkippedClass, find_duplicates, find_duplicates_buffers, find_mixin_overlaps,
-    find_mixin_overlaps_buffers, grep, grep_reader, group_conflicts, group_mixin_overlaps,
-    list_classes, list_classes_reader, mixins, mixins_reader, scan_classes, scan_classes_reader,
-    scan_grep, scan_grep_reader, scan_mixins, scan_mixins_reader,
+    ClassEntry, ClassScan, ConflictEntry, ConflictInjection, DupEntry, GrepMatch, MixinConflict,
+    MixinEntry, MixinInjection, MixinOverlap, MixinPairOverlap, OverlapEntry, SkippedClass,
+    find_duplicates, find_duplicates_buffers, find_mixin_conflicts, find_mixin_conflicts_buffers,
+    find_mixin_overlaps, find_mixin_overlaps_buffers, grep, grep_reader, group_conflicts,
+    group_mixin_conflicts, group_mixin_overlaps, group_mixin_pairs, list_classes,
+    list_classes_reader, mixins, mixins_reader, scan_classes, scan_classes_reader, scan_grep,
+    scan_grep_reader, scan_mixin_injections, scan_mixin_injections_reader, scan_mixins,
+    scan_mixins_reader,
 };
