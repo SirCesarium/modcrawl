@@ -95,3 +95,8 @@ pre[class*='language-'] {
 :not(pre) > code[class*='language-'] {
 	color: #d4d4d8;
 }
+
+/* Prism emits `.token.table` (e.g. TOML headers), which collides with Tailwind's `.table` utility. */
+.token.table {
+	display: inline;
+}
