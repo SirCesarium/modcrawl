@@ -131,8 +131,8 @@ fn test_identify_invalid_zip_error() {
     let not_a_zip = common::TempJar::from_bytes(b"not a valid zip file header");
     let err = identify(not_a_zip.path()).expect_err("expected error on invalid zip");
     assert!(
-        matches!(err, modcrawl::Error::ZipCrawl(_)),
-        "expected ZipCrawl error, got {err:?}"
+        matches!(err, modcrawl::Error::Archive { .. }),
+        "expected archive error, got {err:?}"
     );
 }
 

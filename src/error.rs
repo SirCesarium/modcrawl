@@ -48,6 +48,7 @@ fn zipcrawl_reason(err: &ZipCrawlError) -> String {
 /// Errors produced while reading or parsing mod and archive data.
 #[derive(Error, Debug)]
 #[cfg_attr(feature = "cli", derive(Diagnostic))]
+#[non_exhaustive]
 pub enum Error {
     /// An underlying I/O operation failed.
     #[error("I/O error: {0}")]
@@ -55,9 +56,15 @@ pub enum Error {
     Io(#[from] io::Error),
 
     /// Reading the ZIP/JAR archive failed.
-    #[error("{}", zipcrawl_reason(.0))]
-    #[cfg_attr(feature = "cli", diagnostic(code(modcrawl::zipcrawl)))]
-    ZipCrawl(#[from] ZipCrawlError),
+    #[error("{message}")]
+    #[cfg_attr(feature = "cli", diagnostic(code(modcrawl::archive)))]
+    Archive {
+        /// Description of the failure, including the archive path.
+        message: String,
+        /// The underlying archive error.
+        #[source]
+        source: Box<dyn StdError + Send + Sync + 'static>,
+    },
 
     /// JSON metadata could not be parsed.
     #[error("JSON error: {0}")]
@@ -102,6 +109,15 @@ pub enum Error {
     Parse(String),
 }
 
+impl From<ZipCrawlError> for Error {
+    fn from(err: ZipCrawlError) -> Self {
+        Self::Archive {
+            message: zipcrawl_reason(&err),
+            source: Box::new(err),
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -124,7 +140,7 @@ mod tests {
 
     #[test]
     fn error_display_zipcrawl_keeps_the_archive_path() {
-        let e = Error::ZipCrawl(ZipCrawlError::IoError {
+        let e = Error::from(ZipCrawlError::IoError {
             path: String::from("missing.jar"),
             source: io::Error::new(io::ErrorKind::NotFound, "No such file or directory"),
         });

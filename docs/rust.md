@@ -221,13 +221,14 @@ are merged.
 
 The crate's `Result<T>` is the standard `Result` with `Error` as its error type.
 
-The `Error` type implements the standard library's `Error` trait. With the `cli`
-feature it also implements `miette`'s `Diagnostic` trait.
+The `Error` type is `#[non_exhaustive]` and implements the standard library's
+`Error` trait. With the `cli` feature it also implements `miette`'s
+`Diagnostic` trait.
 
 | Variant | Meaning |
 | --- | --- |
 | `Io` | An I/O operation failed. |
-| `ZipCrawl` | The ZIP/JAR archive could not be read. |
+| `Archive` | The ZIP/JAR archive could not be read. Carries the path-aware message and the underlying source. |
 | `Json` | JSON metadata could not be parsed. |
 | `Toml` | TOML metadata could not be parsed. |
 | `Yaml` | YAML metadata could not be parsed. |
