@@ -19,6 +19,7 @@ pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
+    /// Only print mixin class names that contain matches.
     #[arg(
         short = 'q',
         long,
@@ -26,6 +27,7 @@ pub struct Args {
     )]
     pub quiet: bool,
 
+    /// Output as JSON instead of human-readable text.
     #[arg(
         short = 'j',
         long,
@@ -33,6 +35,7 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Report targets mixed into by more than one JAR.
     #[arg(
         short = 'o',
         long,
@@ -40,12 +43,14 @@ pub struct Args {
     )]
     pub overlaps: bool,
 
+    /// Fail if any class file cannot be parsed instead of skipping it.
     #[arg(
         long,
         help = "Fail if any class file cannot be parsed instead of skipping it"
     )]
     pub strict: bool,
 
+    /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
 }

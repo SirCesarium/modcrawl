@@ -21,6 +21,7 @@ pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
+    /// Output type as JSON instead of human-readable text.
     #[arg(
         short = 'j',
         long,
@@ -28,6 +29,7 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
 }

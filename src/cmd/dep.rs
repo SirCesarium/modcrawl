@@ -17,6 +17,7 @@ pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
+    /// Include embedded dependencies (JAR-in-JAR) in the report.
     #[arg(
         long = "include-jar-in-jar",
         alias = "jij",
@@ -24,6 +25,7 @@ pub struct Args {
     )]
     pub include_jar_in_jar: bool,
 
+    /// Output dependencies as JSON instead of human-readable text.
     #[arg(
         short = 'j',
         long,
@@ -31,6 +33,7 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
 }

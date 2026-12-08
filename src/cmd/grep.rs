@@ -15,11 +15,13 @@ use crate::ui;
 /// Arguments for the `grep` command.
 #[derive(ClapArgs)]
 pub struct Args {
+    /// Text to search for in class-file constant pools.
     pub pattern: String,
 
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
+    /// Only print class file names that contain matches.
     #[arg(
         short = 'q',
         long,
@@ -27,6 +29,7 @@ pub struct Args {
     )]
     pub quiet: bool,
 
+    /// Output as JSON instead of human-readable text.
     #[arg(
         short = 'j',
         long,
@@ -34,6 +37,7 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Show at most N matches per JAR; `--json` still returns every match.
     #[arg(
         long,
         value_name = "N",
@@ -41,12 +45,14 @@ pub struct Args {
     )]
     pub limit: Option<usize>,
 
+    /// Fail if any class file cannot be parsed instead of skipping it.
     #[arg(
         long,
         help = "Fail if any class file cannot be parsed instead of skipping it"
     )]
     pub strict: bool,
 
+    /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
 }

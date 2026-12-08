@@ -17,6 +17,7 @@ pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
+    /// Group duplicates by class instead of by conflict pair.
     #[arg(
         short = 'b',
         long,
@@ -24,6 +25,7 @@ pub struct Args {
     )]
     pub by_class: bool,
 
+    /// Show only a count of duplicate classes.
     #[arg(
         short = 'c',
         long,
@@ -31,6 +33,7 @@ pub struct Args {
     )]
     pub count: bool,
 
+    /// Output as JSON instead of human-readable text.
     #[arg(
         short = 'j',
         long,
@@ -38,6 +41,7 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
 }

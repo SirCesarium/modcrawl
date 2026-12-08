@@ -31,7 +31,7 @@ the class-file APIs.
 
 | Feature | Default | Enables |
 | --- | --- | --- |
-| `cli` | yes | The `cmd` module, the `modcrawl` binary, and miette diagnostics. |
+| `cli` | yes | The command-line entry point, the `modcrawl` binary, and miette diagnostics. |
 | `classfile` | yes | Class listings, constant-pool search, mixins, and duplicates. |
 | `wasm` | no | The `wasm-bindgen` exports, on `wasm32` only. |
 

@@ -1,21 +1,21 @@
 //! Command-line interface and per-command argument handling.
 
-pub mod dep;
-pub mod loader;
-pub mod metadata;
-pub mod side;
+mod dep;
+mod loader;
+mod metadata;
+mod side;
 
 #[cfg(feature = "classfile")]
-pub mod classes;
+mod classes;
 
 #[cfg(feature = "classfile")]
-pub mod grep;
+mod grep;
 
 #[cfg(feature = "classfile")]
-pub mod mixins;
+mod mixins;
 
 #[cfg(feature = "classfile")]
-pub mod dupes;
+mod dupes;
 
 use std::collections::HashSet;
 use std::fs;
@@ -29,14 +29,15 @@ use crate::error::{Error, Result};
 /// Top-level command-line interface.
 #[derive(Parser)]
 #[command(name = "modcrawl", version, about)]
-pub struct Cli {
+struct Cli {
+    /// Subcommand to run.
     #[command(subcommand)]
     pub command: Commands,
 }
 
 /// Subcommands exposed by the CLI.
 #[derive(Subcommand)]
-pub enum Commands {
+enum Commands {
     /// Analyze & crawl `Minecraft` mod dependencies.
     ///
     /// Finds hidden dependencies in mod metadata.
@@ -88,6 +89,30 @@ pub enum Commands {
     Dupes(dupes::Args),
 }
 
+/// Parses the command line and runs the selected subcommand.
+///
+/// # Errors
+///
+/// Returns an error when the selected subcommand fails.
+pub fn run() -> Result<()> {
+    let cli = Cli::parse();
+
+    match &cli.command {
+        Commands::Dep(args) => dep::run(args),
+        Commands::Metadata(args) => metadata::run(args),
+        Commands::Loader(args) => loader::run(args),
+        Commands::Side(args) => side::run(args),
+        #[cfg(feature = "classfile")]
+        Commands::Classes(args) => classes::run(args),
+        #[cfg(feature = "classfile")]
+        Commands::Grep(args) => grep::run(args),
+        #[cfg(feature = "classfile")]
+        Commands::Mixins(args) => mixins::run(args),
+        #[cfg(feature = "classfile")]
+        Commands::Dupes(args) => dupes::run(args),
+    }
+}
+
 /// Options controlling how directories are scanned for JAR files.
 pub(crate) struct ScanOptions {
     /// Recurse into subdirectories.
@@ -102,7 +127,7 @@ pub(crate) struct ScanOptions {
 ///
 /// Flatten this into a command's `Args` with `#[command(flatten)]`.
 #[derive(ClapArgs, Default)]
-pub struct ScanArgs {
+pub(crate) struct ScanArgs {
     /// Recurse into subdirectories when a directory is given
     #[arg(short = 'r', long)]
     pub recursive: bool,
