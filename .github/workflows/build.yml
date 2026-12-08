@@ -213,6 +213,21 @@ jobs:
             exit 1
           fi
 
+      - name: Check release channel
+        id: channel
+        shell: bash
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r \
+            '.packages[] | select(.name == "modcrawl") | .version')
+
+          if [[ "$version" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "npm_tag=next" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "npm_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish to crates.io
         shell: bash
         env:
@@ -243,6 +258,7 @@ jobs:
           fail_on_unmatched_files: true
           files: ./artifacts/*
           generate_release_notes: true
+          prerelease: ${{ steps.channel.outputs.prerelease == 'true' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -261,5 +277,5 @@ jobs:
           if npm view "modcrawl@$version" version > /dev/null 2>&1; then
             echo "modcrawl@$version is already on npm, skipping"
           else
-            npm publish ./pkg
+            npm publish ./pkg --tag "${{ steps.channel.outputs.npm_tag }}"
           fi
