@@ -19,7 +19,7 @@ truth for pull requests, dependency requests, licensing, and review.
 | `web/` | SvelteKit app. See `web/AGENTS.md`. |
 | `scripts/` | `fetch_modrinth_fixtures.sh`, which fills `.smoke_fixtures/`. |
 
-Rust 1.99.1, edition 2024. The toolchain is pinned by `rust-version` in
+Rust 1.89.0, edition 2024. The toolchain is pinned by `rust-version` in
 `Cargo.toml`.
 
 ## Commands

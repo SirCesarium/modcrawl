@@ -35,6 +35,12 @@ the class-file APIs.
 | `classfile` | yes | Class listings, constant-pool search, mixins, and duplicates. |
 | `wasm` | no | The `wasm-bindgen` exports, on `wasm32` only. |
 
+## Minimum supported Rust version
+
+The MSRV is the `rust-version` in `Cargo.toml` (currently 1.89.0). A patch
+release never raises it. A minor release may raise it when a dependency or a
+language feature requires a newer compiler; the release notes say so.
+
 ## Quick start
 
 ```rust

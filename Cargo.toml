@@ -2,7 +2,7 @@
 name = "modcrawl"
 version = "0.15.0"
 edition = "2024"
-rust-version = "1.99.1"
+rust-version = "1.89.0"
 description = "Detect, inspect, and analyze Minecraft mods and plugins from JAR files"
 license = "MIT"
 authors = ["Cesarium <239650612+SirCesarium@users.noreply.github.com>"]
