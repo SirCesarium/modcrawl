@@ -19,24 +19,38 @@ pub fn parse(input: &str) -> Result<BukkitPluginMetadata> {
 /// Metadata declared by a Bukkit or Spigot plugin in `plugin.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BukkitPluginMetadata {
+    /// Plugin name.
     pub name: String,
+    /// Plugin version.
     pub version: String,
+    /// Main plugin class.
     pub main: String,
+    /// Supported Minecraft API version.
     #[serde(rename = "api-version")]
     pub api_version: Option<String>,
+    /// Whether the plugin supports Folia.
     #[serde(rename = "folia-supported")]
     pub folia_supported: Option<bool>,
+    /// Optional dependencies.
     #[serde(default)]
     pub softdepend: Vec<String>,
+    /// Load order (`STARTUP`, `POSTWORLD`, or unset).
     pub load: Option<String>,
+    /// Author names.
     #[serde(default)]
     pub authors: Vec<String>,
+    /// Short description.
     pub description: Option<String>,
+    /// Project website URL.
     pub website: Option<String>,
+    /// Single author name.
     pub author: Option<String>,
+    /// Log prefix.
     pub prefix: Option<String>,
+    /// Plugins that must load after this one.
     #[serde(default)]
     pub loadbefore: Vec<String>,
+    /// Required dependencies.
     #[serde(default)]
     pub depend: Vec<String>,
 }

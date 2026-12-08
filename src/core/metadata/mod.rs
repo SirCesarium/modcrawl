@@ -17,6 +17,24 @@ use super::REGISTRY;
 use super::embedded;
 use super::loaders::{bukkit, bungee, fabric, forge, forge_legacy, paper, quilt, velocity};
 
+pub use crate::core::loaders::bukkit::metadata::BukkitPluginMetadata;
+pub use crate::core::loaders::bungee::metadata::BungeePluginMetadata;
+pub use crate::core::loaders::fabric::metadata::{
+    FabricContact, FabricJarEntry, FabricModMetadata,
+};
+pub use crate::core::loaders::forge::metadata::{
+    ModsTomlDependency, ModsTomlMetadata, ModsTomlMixin, ModsTomlMod,
+};
+pub use crate::core::loaders::forge_legacy::metadata::{ForgeLegacyMetadata, ForgeLegacyModEntry};
+pub use crate::core::loaders::paper::metadata::{
+    PaperDependencies, PaperDependencyEntry, PaperPluginMetadata,
+};
+pub use crate::core::loaders::quilt::metadata::{
+    QuiltContact, QuiltDep, QuiltLoader, QuiltMetadataInfo, QuiltMinecraft, QuiltModMetadata,
+    QuiltVersions, StringOrList,
+};
+pub use crate::core::loaders::velocity::metadata::{VelocityDependency, VelocityPluginMetadata};
+
 /// Parsed mod/plugin metadata from a JAR file.
 ///
 /// Serializes as a flat JSON object with a `"type"` field carrying the loader's
@@ -26,15 +44,25 @@ use super::loaders::{bukkit, bungee, fabric, forge, forge_legacy, paper, quilt, 
 /// `ForgeLegacy` is an exception: its inner value is a list of mod entries, so
 /// it serializes as `{"type": "forge_legacy", "mods": [...]}`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ModMetadata {
+    /// Fabric mod metadata from `fabric.mod.json`.
     Fabric(Box<fabric::metadata::FabricModMetadata>),
+    /// Quilt mod metadata from `quilt.mod.json`.
     Quilt(Box<quilt::metadata::QuiltModMetadata>),
+    /// Legacy Forge entries from `mcmod.info`.
     ForgeLegacy(forge_legacy::metadata::ForgeLegacyMetadata),
+    /// Forge metadata from `META-INF/mods.toml`.
     Forge(Box<forge::metadata::ModsTomlMetadata>),
+    /// `NeoForge` metadata from `META-INF/neoforge.mods.toml`.
     NeoForge(Box<forge::metadata::ModsTomlMetadata>),
+    /// Bukkit or Spigot plugin metadata from `plugin.yml`.
     Bukkit(bukkit::metadata::BukkitPluginMetadata),
+    /// `BungeeCord` plugin metadata from `bungee.yml`.
     Bungee(bungee::metadata::BungeePluginMetadata),
+    /// Paper plugin metadata from `paper-plugin.yml`.
     Paper(paper::metadata::PaperPluginMetadata),
+    /// Velocity plugin metadata from `velocity-plugin.json`.
     Velocity(velocity::metadata::VelocityPluginMetadata),
 }
 

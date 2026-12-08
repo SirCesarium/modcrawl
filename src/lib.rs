@@ -10,6 +10,7 @@
 //! - `cli` enables the command-line interface in `cmd`.
 //! - `classfile` enables class-file analysis in `core::classfile`.
 //! - `wasm` enables the WebAssembly bindings in `wasm`.
+#![warn(missing_docs)]
 
 #[cfg(feature = "cli")]
 pub mod cmd;

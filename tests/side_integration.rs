@@ -315,10 +315,7 @@ fn test_metadata_side_wins_over_mixin_configs() {
 
 #[test]
 fn test_side_report_json_serialization() {
-    let report = SideReport {
-        mod_type: ModType::Fabric,
-        side: Side::Both,
-    };
+    let report = SideReport::new(ModType::Fabric, Side::Both);
     let json = serde_json::to_string(&report).expect("failed to serialize SideReport");
     assert_eq!(json, r#"{"side":"both"}"#);
 }
@@ -392,17 +389,11 @@ fn test_mixin_overlaps_reexported() {
     let entries = vec![
         (
             "mod1.jar".to_string(),
-            MixinEntry {
-                mixin_class: "net/example/Mix1".to_string(),
-                target: "net/minecraft/world/Level".to_string(),
-            },
+            MixinEntry::new("net/example/Mix1", "net/minecraft/world/Level"),
         ),
         (
             "mod2.jar".to_string(),
-            MixinEntry {
-                mixin_class: "net/example/Mix2".to_string(),
-                target: "net/minecraft/world/Level".to_string(),
-            },
+            MixinEntry::new("net/example/Mix2", "net/minecraft/world/Level"),
         ),
     ];
 

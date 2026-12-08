@@ -6,6 +6,7 @@ use serde::Serialize;
 
 /// The kind/semantics of a dependency entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub enum DepKind {
     /// The dependency must be present at runtime.
     Required,
@@ -51,6 +52,7 @@ impl DepKind {
 
 /// A parsed version range with structured bounds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct VersionRange {
     /// Lower bound, if the constraint declares one.
     pub min: Option<String>,
@@ -303,6 +305,7 @@ impl fmt::Display for VersionRange {
 
 /// A single dependency entry extracted from mod metadata.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct DepEntry {
     /// Mod or plugin identifier of the dependency.
     pub name: String,
@@ -326,6 +329,7 @@ impl DepEntry {
 
 /// An embedded JAR found inside the main archive.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct JarInJar {
     /// Archive-relative path of the embedded JAR.
     pub path: String,
@@ -333,6 +337,7 @@ pub struct JarInJar {
 
 /// Full dependency analysis report for a single JAR.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct DepReport {
     /// Declared dependencies, after merge and deduplication.
     pub dependencies: Vec<DepEntry>,

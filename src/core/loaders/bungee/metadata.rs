@@ -19,15 +19,23 @@ pub fn parse(input: &str) -> Result<BungeePluginMetadata> {
 /// Metadata declared by a `BungeeCord` plugin in `bungee.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BungeePluginMetadata {
+    /// Plugin name.
     pub name: String,
+    /// Plugin version.
     pub version: String,
+    /// Main plugin class.
     pub main: String,
+    /// Single author name.
     pub author: Option<String>,
+    /// Author names.
     #[serde(default)]
     pub authors: Vec<String>,
+    /// Short description.
     pub description: Option<String>,
+    /// Required dependencies.
     #[serde(default)]
     pub depends: Vec<String>,
+    /// Optional dependencies.
     #[serde(
         default,
         rename = "softDepends",

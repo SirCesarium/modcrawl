@@ -13,6 +13,7 @@ use crate::error::Result;
 
 /// A class entry that appears in more than one JAR.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct DupEntry {
     /// Archive-relative path of the duplicated class.
     pub class_name: String,
@@ -20,8 +21,20 @@ pub struct DupEntry {
     pub files: Vec<String>,
 }
 
+impl DupEntry {
+    /// Creates an entry from a class name and the JARs that contain it.
+    #[must_use]
+    pub fn new(class_name: impl Into<String>, files: Vec<String>) -> Self {
+        Self {
+            class_name: class_name.into(),
+            files,
+        }
+    }
+}
+
 /// A pair of JARs that share one or more classes, with the list of shared classes.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct ConflictEntry {
     /// Label of the first JAR (lexicographically smaller).
     pub file_a: String,

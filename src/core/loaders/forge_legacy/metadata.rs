@@ -22,31 +22,48 @@ pub type ForgeLegacyMetadata = Vec<ForgeLegacyModEntry>;
 /// One mod entry inside a legacy `mcmod.info` file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ForgeLegacyModEntry {
+    /// Mod identifier.
     pub modid: String,
+    /// Display name.
     pub name: Option<String>,
+    /// Short description.
     pub description: Option<String>,
+    /// Mod version.
     pub version: Option<String>,
+    /// Target Minecraft version.
     pub mcversion: Option<String>,
+    /// Project URL.
     pub url: Option<String>,
+    /// Update manifest URL.
     #[serde(rename = "updateUrl")]
     pub update_url: Option<String>,
+    /// Author names.
     #[serde(default)]
     #[serde(rename = "authorList")]
     pub author_list: Vec<String>,
+    /// Additional credits text.
     pub credits: Option<String>,
+    /// Archive-relative logo path.
     #[serde(rename = "logoFile")]
     pub logo_file: Option<String>,
+    /// Screenshot URLs or objects.
     #[serde(default)]
     pub screenshots: Vec<Value>,
+    /// Required mod identifiers.
     #[serde(default)]
     pub dependencies: Vec<String>,
+    /// Parent mod identifier.
     pub parent: Option<String>,
+    /// Author names in the alternate spelling.
     #[serde(default)]
     pub authors: Vec<String>,
 }
 
 /// Formats every legacy mod entry separated by `---` rules.
-pub struct ForgeLegacyDisplay<'a>(pub &'a [ForgeLegacyModEntry]);
+pub struct ForgeLegacyDisplay<'a>(
+    /// Entries to render.
+    pub &'a [ForgeLegacyModEntry],
+);
 
 impl fmt::Display for ForgeLegacyModEntry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

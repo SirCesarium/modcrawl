@@ -20,8 +20,11 @@ pub fn parse(input: &str) -> Result<PaperPluginMetadata> {
 /// A dependency configuration declared in `dependencies`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct PaperDependencyEntry {
+    /// Load phase (`before`, `after`, `omit`).
     pub load: Option<String>,
+    /// Whether the dependency is required.
     pub required: Option<bool>,
+    /// Whether the dependency joins this plugin's classpath.
     #[serde(rename = "join-classpath")]
     pub join_classpath: Option<bool>,
 }
@@ -29,8 +32,10 @@ pub struct PaperDependencyEntry {
 /// The `dependencies` section of a Paper plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct PaperDependencies {
+    /// Bootstrap-phase dependencies keyed by plugin name.
     #[serde(default)]
     pub bootstrap: BTreeMap<String, Option<PaperDependencyEntry>>,
+    /// Server-phase dependencies keyed by plugin name.
     #[serde(default)]
     pub server: BTreeMap<String, Option<PaperDependencyEntry>>,
 }
@@ -38,21 +43,34 @@ pub struct PaperDependencies {
 /// Metadata declared by a Paper plugin in `paper-plugin.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PaperPluginMetadata {
+    /// Plugin name.
     pub name: String,
+    /// Plugin version.
     pub version: String,
+    /// Main plugin class.
     pub main: String,
+    /// Supported Minecraft API version.
     #[serde(rename = "api-version")]
     pub api_version: Option<String>,
+    /// Whether the plugin supports Folia.
     #[serde(rename = "folia-supported")]
     pub folia_supported: Option<bool>,
+    /// Author names.
     #[serde(default)]
     pub authors: Vec<String>,
+    /// Short description.
     pub description: Option<String>,
+    /// Project website URL.
     pub website: Option<String>,
+    /// Bootstrapper class.
     pub bootstrapper: Option<String>,
+    /// Loader class.
     pub loader: Option<String>,
+    /// Load order (`STARTUP` or `POSTWORLD`).
     pub load: Option<String>,
+    /// Single author name.
     pub author: Option<String>,
+    /// Plugin dependencies.
     #[serde(default)]
     pub dependencies: Option<PaperDependencies>,
 }

@@ -29,10 +29,15 @@ use crate::error::Result;
 /// mod runs on both sides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Side {
+    /// Runs only on the client.
     Client,
+    /// Runs only on the server.
     Server,
+    /// Runs on both sides.
     Both,
+    /// The metadata does not state a side.
     Unknown,
 }
 
@@ -51,6 +56,7 @@ impl fmt::Display for Side {
 
 /// Classification report containing the detected mod/plugin type and its side.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct SideReport {
     /// Detected mod or plugin type. Kept for Rust callers; only the side is
     /// serialized, because side output carries the side alone.
@@ -58,6 +64,14 @@ pub struct SideReport {
     pub mod_type: ModType,
     /// Classified side.
     pub side: Side,
+}
+
+impl SideReport {
+    /// Creates a report for `mod_type` and `side`.
+    #[must_use]
+    pub fn new(mod_type: ModType, side: Side) -> Self {
+        Self { mod_type, side }
+    }
 }
 
 /// Classify the side and mod type from a JAR file on disk.

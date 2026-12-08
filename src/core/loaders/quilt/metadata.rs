@@ -20,13 +20,18 @@ pub fn parse(input: &str) -> Result<QuiltModMetadata> {
 /// Metadata declared by a Quilt mod in `quilt.mod.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuiltModMetadata {
+    /// Quilt metadata schema version.
     #[serde(rename = "schema_version")]
     pub schema_version: Option<i64>,
+    /// The `quilt_loader` block.
     pub quilt_loader: QuiltLoader,
+    /// The `minecraft` block.
     #[serde(default)]
     pub minecraft: Option<QuiltMinecraft>,
+    /// Declared environment (`*`, `client`, or `server`).
     #[serde(default)]
     pub environment: Option<String>,
+    /// Entrypoint declarations.
     #[serde(default)]
     pub entrypoints: Option<Value>,
 }
@@ -41,15 +46,22 @@ pub struct QuiltMinecraft {
 /// The `quilt_loader` block of a Quilt mod's metadata.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuiltLoader {
+    /// Mod identifier.
     pub id: String,
+    /// Mod version.
     pub version: Option<String>,
+    /// Maven-style group.
     pub group: Option<String>,
+    /// Human-readable metadata.
     #[serde(default)]
     pub metadata: QuiltMetadataInfo,
+    /// Declared dependencies.
     #[serde(default)]
     pub depends: Vec<QuiltDep>,
+    /// Declared environment (`*`, `client`, or `server`).
     #[serde(default)]
     pub environment: Option<String>,
+    /// Entrypoint declarations.
     #[serde(default)]
     pub entrypoints: Option<Value>,
 }
@@ -57,22 +69,30 @@ pub struct QuiltLoader {
 /// Human-readable metadata nested under `quilt_loader.metadata`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct QuiltMetadataInfo {
+    /// Display name.
     pub name: Option<String>,
+    /// Short description.
     pub description: Option<String>,
     /// Contributor name mapped to their role. A `BTreeMap` keeps rendered and
     /// serialized output deterministic.
     #[serde(default)]
     pub contributors: BTreeMap<String, String>,
+    /// Contact links.
     pub contact: Option<QuiltContact>,
+    /// License identifier or list.
     pub license: Option<StringOrList>,
+    /// Archive-relative path of the mod icon.
     pub icon: Option<String>,
 }
 
 /// Contact links declared by a Quilt mod.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuiltContact {
+    /// Project homepage URL.
     pub homepage: Option<String>,
+    /// Issue tracker URL.
     pub issues: Option<String>,
+    /// Source repository URL.
     pub sources: Option<String>,
 }
 
@@ -81,11 +101,16 @@ pub struct QuiltContact {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum QuiltDep {
+    /// A bare mod identifier with no constraints.
     Bare(String),
+    /// A dependency object with an identifier and optional constraints.
     Detailed {
+        /// Mod identifier.
         id: String,
+        /// Accepted version constraints.
         #[serde(default, alias = "version")]
         versions: Option<QuiltVersions>,
+        /// Whether the dependency is optional.
         #[serde(default)]
         optional: bool,
     },
@@ -109,6 +134,7 @@ impl QuiltDep {
         }
     }
 
+    /// Returns whether the dependency is optional.
     #[must_use]
     pub fn optional(&self) -> bool {
         match self {
@@ -123,9 +149,15 @@ impl QuiltDep {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum QuiltVersions {
+    /// A single version constraint.
     One(String),
+    /// A list of acceptable version constraints.
     Many(Vec<String>),
-    All { all: Vec<String> },
+    /// The object form with an `all` list of constraints.
+    All {
+        /// Every constraint that must hold.
+        all: Vec<String>,
+    },
 }
 
 impl QuiltVersions {
@@ -145,7 +177,9 @@ impl QuiltVersions {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum StringOrList {
+    /// A single string.
     One(String),
+    /// A list of strings.
     Many(Vec<String>),
 }
 

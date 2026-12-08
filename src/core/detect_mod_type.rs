@@ -6,6 +6,7 @@ use serde::Serialize;
 
 /// Metadata format used by a Forge mod.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ForgeModFormat {
     /// Forge metadata stored in `META-INF/mods.toml`.
     ModsToml,
@@ -33,6 +34,7 @@ impl Serialize for ForgeModFormat {
 
 /// Server plugin platform detected from plugin metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PluginType {
     /// Bukkit or Spigot plugin (`plugin.yml`).
     Bukkit,
@@ -66,6 +68,7 @@ impl Serialize for PluginType {
 
 /// Kind of mod or plugin detected inside an archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ModType {
     /// Fabric mod (`fabric.mod.json`).
     Fabric,

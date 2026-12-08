@@ -127,43 +127,66 @@ where
 /// Metadata declared by a Fabric mod in `fabric.mod.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FabricModMetadata {
+    /// Fabric metadata schema version.
     #[serde(rename = "schemaVersion")]
     pub schema_version: i64,
+    /// Mod identifier.
     pub id: String,
+    /// Mod version.
     pub version: String,
+    /// Display name.
     pub name: Option<String>,
+    /// Short description.
     pub description: Option<String>,
+    /// Author names or objects, as declared by the mod.
     #[serde(default)]
     pub authors: Vec<Value>,
+    /// Contact links.
     pub contact: Option<FabricContact>,
+    /// License identifier or list rendered as a single string.
     #[serde(default, deserialize_with = "deserialize_license")]
     pub license: Option<String>,
+    /// Archive-relative path of the mod icon.
     pub icon: Option<String>,
+    /// Declared environment (`*`, `client`, or `server`).
     pub environment: Option<String>,
+    /// Entrypoint declarations keyed by entrypoint type.
     #[serde(default)]
     pub entrypoints: BTreeMap<String, Value>,
+    /// Mixin configuration files or objects.
     #[serde(default)]
     pub mixins: Vec<Value>,
+    /// Required dependencies and their version constraints.
     #[serde(default)]
     pub depends: BTreeMap<String, Value>,
+    /// Recommended dependencies.
     #[serde(default)]
     pub recommends: BTreeMap<String, Value>,
+    /// Suggested dependencies.
     #[serde(default)]
     pub suggests: BTreeMap<String, Value>,
+    /// Declared incompatible dependencies.
     #[serde(default)]
     pub breaks: BTreeMap<String, Value>,
+    /// Declared conflicting dependencies.
     #[serde(default)]
     pub conflicts: BTreeMap<String, Value>,
+    /// Embedded JARs declared by the mod.
     #[serde(default)]
     pub jars: Vec<FabricJarEntry>,
+    /// Loader-defined custom data.
     #[serde(default)]
     pub custom: BTreeMap<String, Value>,
+    /// Access widener file.
     #[serde(rename = "accessWidener")]
     pub access_widener: Option<String>,
+    /// Additional mod identifiers provided by this mod.
     #[serde(default)]
     pub provides: Vec<String>,
+    /// Contributor names or objects.
     #[serde(default)]
     pub contributors: Vec<Value>,
+    /// Language adapter class names keyed by namespace.
     #[serde(default)]
     #[serde(rename = "languageAdapters")]
     pub language_adapters: BTreeMap<String, String>,
@@ -172,11 +195,17 @@ pub struct FabricModMetadata {
 /// Contact links declared by a Fabric mod.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FabricContact {
+    /// Source repository URL.
     pub sources: Option<String>,
+    /// Project homepage URL.
     pub homepage: Option<String>,
+    /// Issue tracker URL.
     pub issues: Option<String>,
+    /// Discord invite URL.
     pub discord: Option<String>,
+    /// IRC channel URL.
     pub irc: Option<String>,
+    /// Alternate source URL declared as `source`.
     #[serde(rename = "source")]
     pub source_url: Option<String>,
 }
@@ -184,6 +213,7 @@ pub struct FabricContact {
 /// An embedded JAR declared in a Fabric mod's `jars` list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FabricJarEntry {
+    /// Archive-relative path of the embedded JAR.
     pub file: String,
 }
 

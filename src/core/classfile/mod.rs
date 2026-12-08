@@ -30,6 +30,7 @@ pub use dupes::{
 
 /// A class file found inside a JAR, with its Java version and access flags.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct ClassEntry {
     /// Archive-relative path of the `.class` entry.
     pub name: String,
@@ -41,6 +42,7 @@ pub struct ClassEntry {
 
 /// Result of scanning the class files in a JAR.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct ClassScan<T> {
     /// Entries collected from class files that parsed successfully.
     pub items: Vec<T>,
@@ -50,6 +52,7 @@ pub struct ClassScan<T> {
 
 /// A class file that was skipped during a scan.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct SkippedClass {
     /// Archive-relative path of the `.class` entry.
     pub name: String,
@@ -59,6 +62,7 @@ pub struct SkippedClass {
 
 /// A constant-pool value that matched a `grep` pattern.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct GrepMatch {
     /// Class file that contains the matching constant.
     pub class_file: String,
@@ -70,6 +74,7 @@ pub struct GrepMatch {
 
 /// A class-level `@Mixin` annotation and the class it targets.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct MixinEntry {
     /// Class that declares the `@Mixin` annotation.
     pub mixin_class: String,
@@ -77,8 +82,20 @@ pub struct MixinEntry {
     pub target: String,
 }
 
+impl MixinEntry {
+    /// Creates an entry from the declaring class and its target.
+    #[must_use]
+    pub fn new(mixin_class: impl Into<String>, target: impl Into<String>) -> Self {
+        Self {
+            mixin_class: mixin_class.into(),
+            target: target.into(),
+        }
+    }
+}
+
 /// A mixin target class that is mixed into by classes from more than one JAR.
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct MixinOverlap {
     /// Internal name of the targeted class.
     pub target: String,
@@ -88,6 +105,7 @@ pub struct MixinOverlap {
 
 /// One `(jar, mixin_class)` contributor to a [`MixinOverlap`].
 #[derive(Debug, Clone, Serialize)]
+#[non_exhaustive]
 pub struct OverlapEntry {
     /// Label of the JAR that contains the mixin class.
     pub jar: String,
