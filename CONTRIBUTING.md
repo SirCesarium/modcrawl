@@ -67,6 +67,10 @@ bun run build
 
 `bun run lint` runs Prettier and ESLint. `bun run check` runs `svelte-check`. The web checks run in their own workflow.
 
+Before a release, a maintainer also runs `cargo semver-checks check-release`
+against the previous tag and updates [`CHANGELOG.md`](CHANGELOG.md). The
+changelog is the place to record breaking changes and migration steps.
+
 ## Code rules
 
 - Follow the lints in `Cargo.toml`. They deny `unwrap` and `expect` outside tests.

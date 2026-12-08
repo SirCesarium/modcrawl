@@ -1,0 +1,80 @@
+# Changelog
+
+All notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+follows [Semantic Versioning](https://semver.org/).
+
+## [1.0.0-rc.1] - 2026-12-07
+
+The 1.0 release freezes the public API. The changes below are the breaking
+changes from 0.15; see [Migration from 0.15](#migration-from-015).
+
+### Added
+
+- `SideReport::new` and `MixinEntry::new` constructors for types marked
+  `#[non_exhaustive]`.
+- Metadata payload types are re-exported from `modcrawl::core::metadata`
+  (`FabricModMetadata`, `ModsTomlMetadata`, `QuiltModMetadata`, and the rest).
+- `#![warn(missing_docs)]`; every public item is documented.
+- This changelog.
+
+### Changed
+
+- The CLI is reached through `modcrawl::cmd::run`. The `Cli`, `Commands`,
+  `ScanArgs`, and per-command `Args` types are no longer public.
+- `Registry::detect` and `Registry::find_metadata_file` take a slice of entry
+  names (`&[&str]`) instead of `zipcrawl::ZipEntry` values.
+- `zipcrawl` is upgraded to 5.0.
+- The MSRV is 1.89.0, the highest `rust-version` required by the dependency
+  graph (`zipcrawl` and `serde-saphyr`).
+- Public enums and structs are `#[non_exhaustive]` so variants and fields can
+  grow without another major release.
+- MSRV policy documented in the Rust library guide.
+
+### Removed
+
+- `Error::ZipCrawl`. Archive failures are reported through
+  `Error::Archive { message, source }` instead.
+- Public `scan_mod_side` and `references_server_classes`; use `side` and
+  `side_report` instead.
+
+## Migration from 0.15
+
+### Archive errors
+
+`Error::ZipCrawl` is gone, and `Error` is now `#[non_exhaustive]`. Match the new
+variant and keep a wildcard arm for future variants:
+
+```rust
+match err {
+    modcrawl::Error::Archive { message, .. } => eprintln!("{message}"),
+    other => return Err(other),
+}
+```
+
+The variant also implements `std::error::Error::source`, so the original
+`zipcrawl` error stays available without exposing the `zipcrawl` type in
+modcrawl's public API.
+
+### Registry entry names
+
+Hand-built registries pass the names they already have instead of building
+`ZipEntry` values:
+
+```rust
+let mod_type = registry.detect(&["fabric.mod.json", "quilt.mod.json"]);
+```
+
+### Non-exhaustive types
+
+`ModMetadata`, `ModType`, `PluginType`, `ForgeModFormat`, `Side`, `SideReport`,
+the dependency types, and the class-file report types are `#[non_exhaustive]`.
+Add a wildcard arm when matching them, and construct the report types through
+their constructors or the analysis functions. The metadata payload structs stay
+constructible so external `ModHandler` implementations keep working.
+
+### CLI
+
+Only `modcrawl::cmd::run` is public. Code that imported `cmd::Cli`,
+`cmd::Commands`, or a per-command `Args` type should call the binary or run the
+matching library function (`identify`, `read_metadata`, `analyze`, `side`).

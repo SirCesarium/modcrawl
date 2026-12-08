@@ -65,7 +65,7 @@ modcrawl side mods/ --json | jq '.[] | select(.side == "client")'
 
 All commands accept files, directories, or standard input (`-`), and share the
 directory scanning and JSON options. See the
-[commands reference](docs/commands) for inputs, depth, exclusions, and exit
+[commands reference](docs/commands.md) for inputs, depth, exclusions, and exit
 status.
 
 ## TL;DR - Shut up and let me download

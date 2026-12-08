@@ -11,7 +11,7 @@ repository = "https://github.com/SirCesarium/modcrawl"
 documentation = "https://docs.rs/modcrawl"
 keywords = ["minecraft", "mod", "analyzer", "loaders", "forge"]
 categories = ["development-tools", "command-line-utilities"]
-include = ["src/**", "Cargo.toml", "/README.md", "/LICENSE"]
+include = ["src/**", "Cargo.toml", "/README.md", "/CHANGELOG.md", "/LICENSE"]
 
 [features]
 default = ["cli", "classfile"]

@@ -23,7 +23,7 @@ command-line interface can turn it off:
 
 ```toml
 [dependencies]
-modcrawl = { version = "0.15", default-features = false, features = ["classfile"] }
+modcrawl = { version = "1.0.0-rc.1", default-features = false, features = ["classfile"] }
 ```
 
 Disabling default features also removes `classfile`; add it back when you need
@@ -212,6 +212,11 @@ JSON shapes match the CLI's `--json` output.
 | `OverlapEntry` | One contributor to an overlap. | `jar`, `mixin_class`. |
 | `DupEntry` | A class found in several JARs. | `class_name`, `files`. |
 | `ConflictEntry` | A pair of JARs and their shared classes. | `file_a`, `file_b`, `classes`. |
+
+Public enums and report structs are `#[non_exhaustive]`: match them with a
+wildcard arm, and build the ones you need with their constructors
+(`SideReport::new`, `MixinEntry::new`, `DupEntry::new`) or the analysis
+functions.
 
 `ModMetadata` is an enum with `Fabric`, `Quilt`, `ForgeLegacy`, `Forge`,
 `NeoForge`, `Bukkit`, `Bungee`, `Paper`, and `Velocity` variants. Its JSON is
