@@ -41,7 +41,7 @@ thiserror = "2.0.21"
 toml = "1.2.0"
 unicode-width = { version = "0.2.3", optional = true }
 wasm-bindgen = { version = "0.2.130", optional = true }
-zipcrawl = { version = "4.0.0", default-features = false, features = ["serde"] }
+zipcrawl = { version = "5.0.0", default-features = false, features = ["serde"] }
 
 [[bin]]
 name = "modcrawl"

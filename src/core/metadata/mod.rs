@@ -187,7 +187,7 @@ pub(crate) fn read_metadata_impl<R: Read + Seek>(mng: &mut ZipManager<R>) -> Res
 /// Metadata of a shell jar, whose real mod sits inside an embedded one.
 fn read_embedded<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<ModMetadata> {
     let Some((mod_type, raw)) = embedded::read_raw(mng)? else {
-        return Err(Error::UnsupportedMetadata(mng.path_name.clone()));
+        return Err(Error::UnsupportedMetadata(mng.path_name().to_owned()));
     };
 
     let parsed = panic::catch_unwind(|| REGISTRY.read_metadata(&mod_type, &raw));

@@ -1480,9 +1480,9 @@ dependencies = [
 
 [[package]]
 name = "zipcrawl"
-version = "4.0.3"
+version = "5.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51076b81de86a4969e5497e122d81700446c26689d24a1306b0d117a1dbb3a7d"
+checksum = "786928632a04a0d2e01a6525c876f51682b3c2dc119bbdf4780d561d89385ef8"
 dependencies = [
  "serde",
  "serde_json",

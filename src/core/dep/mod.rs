@@ -238,12 +238,7 @@ mod tests {
     }
 
     fn zip_entry(name: &str, is_dir: bool) -> ZipEntry {
-        ZipEntry {
-            name: name.to_owned(),
-            is_dir,
-            size: 0,
-            crc: 0,
-        }
+        ZipEntry::new(name, is_dir, 0, 0)
     }
 
     #[test]
