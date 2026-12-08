@@ -61,11 +61,11 @@ enum Commands {
     #[command(aliases = &["sd"])]
     Side(side::Args),
 
-    /// Select JARs by loader and side, then print or act on them.
+    /// Select JARs by loader, side, features, or dependencies.
     ///
-    /// Without `--loader` or `--side`, every JAR is selected. Repeating a flag
-    /// selects any of its values, and the two flags combine. Use `--paths`
-    /// for a plain list, or `--exec` to run a command on each match.
+    /// Without a predicate, every JAR is selected. Repeating a flag selects any
+    /// of its values, and different flags combine. Use `--paths` for a plain
+    /// list, or `--exec` to run a command on each match.
     Filter(filter::Args),
 
     /// List all `.class` files inside a JAR with Java version and access flags.
