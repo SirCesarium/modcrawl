@@ -1,6 +1,6 @@
 [package]
 name = "modcrawl"
-version = "0.15.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.89.0"
 description = "Detect, inspect, and analyze Minecraft mods and plugins from JAR files"
