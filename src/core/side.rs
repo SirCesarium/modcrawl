@@ -126,7 +126,21 @@ fn side_report_impl<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<SideRepor
     }
 
     let metadata = read_metadata_impl(mng)?;
-    let side = match classify(&metadata) {
+    let side = side_from_metadata(mng, &metadata)?;
+
+    Ok(SideReport { mod_type, side })
+}
+
+/// Classify the side of already-parsed metadata against the archive that
+/// carries it.
+///
+/// Metadata alone cannot see mixin sections or bytecode annotations, so the
+/// archive is still consulted. The caller must have opened it already.
+pub(crate) fn side_from_metadata<R: Read + Seek>(
+    mng: &mut ZipManager<R>,
+    metadata: &ModMetadata,
+) -> Result<Side> {
+    let side = match classify(metadata) {
         Side::Unknown => {
             // Fallback 1: mixin config sections.
             match mixin_side(mng)? {
@@ -149,9 +163,7 @@ fn side_report_impl<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<SideRepor
     // NeoForge `mods.toml`). `identify` picks one, so the other loader's
     // declaration is folded back in here.
     let side = merge_secondary_side(side, secondary_metadata_side(mng));
-    let side = refine_both_side(mng, &metadata, side)?;
-
-    Ok(SideReport { mod_type, side })
+    refine_both_side(mng, metadata, side)
 }
 
 /// Narrow a `both` down to `client` when the archive proves the code is
@@ -544,7 +556,7 @@ fn mixin_configs<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Vec<String>>
         .collect())
 }
 
-fn is_mixin_config(name: &str) -> bool {
+pub(crate) fn is_mixin_config(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".mixins.json")
 }
 

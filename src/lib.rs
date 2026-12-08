@@ -26,6 +26,10 @@ pub use core::dep::types::DepKind;
 pub use core::dep::types::VersionRange;
 pub use core::dep::{DepEntry, DepReport, JarInJar, analyze, analyze_reader};
 pub use core::detect_mod_type::{ForgeModFormat, ModType, PluginType};
+pub use core::graph::{
+    DependencyGraph, DuplicateId, GraphBuilder, GraphReport, IncompatiblePair, JarFeatures,
+    MissingDep, ModNode,
+};
 pub use core::identify::{identify, identify_reader};
 pub use core::metadata::{ModEntry, ModMetadata, read_metadata, read_metadata_reader};
 pub use core::registry::{ModHandler, Registry};
