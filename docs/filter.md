@@ -65,6 +65,19 @@ modcrawl filter mods/ --side client --print0 | xargs -0 ls -l
 Paths are printed exactly as they were found, so they stay usable with `mv`,
 `rm`, `chmod`, and the rest.
 
+`-0` is the short form of `--print0`. It terminates every path with a NUL byte
+instead of a newline and turns on path output. A NUL cannot appear inside a
+path, so names that contain spaces, quotes, or even line breaks survive the
+pipe intact:
+
+```bash
+# Unsafe when a file name contains a newline
+modcrawl filter mods/ --side client --paths | xargs rm -v
+
+# Safe
+modcrawl filter mods/ --side client -0 | xargs -0 rm -v
+```
+
 ## Running a command
 
 `--exec` runs a command once per matched JAR. Put the paths and filters before

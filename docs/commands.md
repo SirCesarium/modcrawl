@@ -90,6 +90,9 @@ An unreadable or invalid archive fails for that input and is reported on
 standard error. With several inputs the remaining files are still processed, and
 the command exits with status 1.
 
+`filter --exec` also marks the run as failed when one of its commands exits with
+a non-zero status.
+
 `classes`, `grep`, and `mixins` skip a class file that cannot be parsed or that
 exceeds the 32 MB class-size limit, and print a warning with the class name and
 the reason:
@@ -120,7 +123,7 @@ first embedded JAR that carries some, so the report describes the inner mod.
 | --- | --- |
 | `0` | Every input was processed. |
 | `1` | One or more inputs failed, or `--strict` found a class file it could not parse. |
-| `2` | The invocation itself was invalid: no input, a terminal on standard input, an oversized stream, or `dupes` given a JAR archive on standard input. |
+| `2` | The invocation itself was invalid: no input, a terminal on standard input, an oversized stream, or `dupes`/`filter` given a JAR archive on standard input. |
 
 A broken pipe, such as `modcrawl metadata mods/ | head`, is not an error.
 

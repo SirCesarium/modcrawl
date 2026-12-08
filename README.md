@@ -18,7 +18,7 @@ Analyze **Minecraft mods and plugins** to find out which loader they belong to, 
 
 It helps you quickly answer the everyday questions that pop up while building or fixing a modpack:
 
-- **Clean up mixed mod loaders:** Easily spot and remove leftover Fabric mods in a NeoForge modpack (like when **moving away from Sinytra Connector**).
+- **Clean up mixed mod loaders:** Easily spot and remove leftover Fabric mods in a NeoForge modpack (like when **moving away from Sinytra Connector**) with `modcrawl filter --loader fabric`.
 - **Separate Client, Server, Both, and Unknown:** Quickly **identify client-only mods** mixed into a **server folder** so you can purge them before launching.
 - **Find the culprit behind cryptic crashes:** When a crash log gives you an obfuscated Java method call but doesn't mention which mod broke, trace references directly back to the offending JAR.
 - **Catch conflicts before they happen:** Identify duplicate classes or overlapping mixin targets across multiple mods that might collide on startup.
@@ -49,6 +49,37 @@ modcrawl filter mods/ --loader fabric --side client
 modcrawl filter mods/ --side client --paths
 modcrawl filter mods/ --loader fabric --exec mv -v -- {} {}.disabled
 ```
+
+## Cleaning a mods folder
+
+`filter` selects JARs by loader and side in one pass. Review the matches before
+touching anything:
+
+```bash
+modcrawl filter mods/ --loader fabric --side client
+```
+
+`filter` never deletes or moves a file by itself: it only runs the command you
+give it.
+
+```bash
+# Move Fabric leftovers out of a NeoForge folder
+mkdir -p mods-removed
+modcrawl filter mods/ --loader fabric --exec mv -v -- {} mods-removed/
+
+# Disable client-only mods on a server
+modcrawl filter mods/ --side client --exec mv -v -- {} {}.disabled
+
+# Print paths for another tool
+modcrawl filter mods/ --loader fabric --paths
+
+# NUL-separated paths, safe for spaces and newlines
+modcrawl filter mods/ --side client -0 | xargs -0 ls -l
+```
+
+Paths and filters go before `--exec`, because everything after it belongs to
+the command. See the [filter reference](docs/filter.md) for `--exec`, `--paths`,
+`-0`, filters, and JSON output.
 
 ## CLI Commands
 

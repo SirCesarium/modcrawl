@@ -104,6 +104,11 @@ Start with the command reference, then dig into the analysis each command perfor
 		description="Client, server, both, or unknown, with the evidence behind it."
 	/>
 	<DocCard
+		href="/docs/filter"
+		title="Filter"
+		description="Select JARs by loader and side, print their paths, or run a command on each match."
+	/>
+	<DocCard
 		href="/docs/classes"
 		title="Class files"
 		description="Every class, its Java version and access flags."

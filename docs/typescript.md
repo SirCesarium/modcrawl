@@ -92,6 +92,11 @@ export type ModTypeId =
   | "velocity"
   | "unknown";
 
+export interface Classification {
+  type: ModTypeId;
+  side: Side;
+}
+
 export type Metadata = { type: ModTypeId } & Record<string, unknown>;
 
 export type DepKind =
@@ -222,6 +227,37 @@ const byClass = JSON.parse(dupes_json(names, jars, true)) as DupEntry[];
 
 `names` and `jars` must have the same length. The labels in `names` appear as
 the `jar`, `files`, or `file_a`/`file_b` values in the result.
+
+## Filter archives
+
+`classify_json` returns a JAR's loader and side in one call, which is the same
+decision `modcrawl filter` makes in the CLI. A browser holds the list of files,
+so it only needs the classification and can filter the list itself:
+
+```ts
+import init, { classify_json } from "modcrawl";
+
+await init();
+
+function classify(bytes: Uint8Array): Classification {
+  return JSON.parse(classify_json(bytes)) as Classification;
+}
+
+const clientFabric = archives.filter((bytes) => {
+  const result = classify(bytes);
+
+  return result.type === "fabric" && result.side === "client";
+});
+```
+
+The JSON object has two keys:
+
+```json
+{
+  "type": "fabric",
+  "side": "client"
+}
+```
 
 ## Web workers
 
