@@ -27,7 +27,7 @@ pub use core::dep::types::VersionRange;
 pub use core::dep::{DepEntry, DepReport, JarInJar, analyze, analyze_reader};
 pub use core::detect_mod_type::{ForgeModFormat, ModType, PluginType};
 pub use core::identify::{identify, identify_reader};
-pub use core::metadata::{ModMetadata, read_metadata, read_metadata_reader};
+pub use core::metadata::{ModEntry, ModMetadata, read_metadata, read_metadata_reader};
 pub use core::registry::{ModHandler, Registry};
 pub use core::side::{
     Side, SideReport, classify, side, side_reader, side_report, side_report_reader,

@@ -8,6 +8,7 @@ use std::result::Result as StdResult;
 
 use serde::Serialize;
 use serde::ser::{SerializeMap, Serializer};
+use serde_json::Value;
 use zipcrawl::ZipManager;
 
 use crate::core::detect_mod_type::{ForgeModFormat, ModType, PluginType};
@@ -34,6 +35,28 @@ pub use crate::core::loaders::quilt::metadata::{
     QuiltVersions, StringOrList,
 };
 pub use crate::core::loaders::velocity::metadata::{VelocityDependency, VelocityPluginMetadata};
+
+/// One mod or plugin identity declared by a JAR.
+///
+/// Forge and legacy Forge archives can declare several entries in one file, so
+/// a JAR maps to a list of these rather than to a single id.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
+pub struct ModEntry {
+    /// Declared mod or plugin identifier.
+    pub id: String,
+    /// Declared version, when the loader records one.
+    pub version: Option<String>,
+    /// Declared display name.
+    pub name: Option<String>,
+    /// Declared author or contributor names.
+    pub authors: Vec<String>,
+    /// Additional identifiers this entry satisfies.
+    ///
+    /// Fabric's `provides` list is the only loader that declares aliases
+    /// today; the field stays empty for the rest.
+    pub provides: Vec<String>,
+}
 
 /// Parsed mod/plugin metadata from a JAR file.
 ///
@@ -130,6 +153,146 @@ impl ModMetadata {
             Self::Paper(_) => ModType::Plugin(PluginType::Paper),
             Self::Velocity(_) => ModType::Plugin(PluginType::Velocity),
         }
+    }
+
+    /// Returns every mod or plugin identity declared by this metadata.
+    ///
+    /// Most loaders declare one entry. Forge's `[[mods]]` table and legacy
+    /// Forge's `mcmod.info` list can declare several, so callers that resolve
+    /// dependencies must consider all of them.
+    #[must_use]
+    pub fn entries(&self) -> Vec<ModEntry> {
+        match self {
+            Self::Fabric(m) => vec![ModEntry {
+                id: m.id.clone(),
+                version: Some(m.version.clone()),
+                name: m.name.clone(),
+                authors: author_values(&m.authors),
+                provides: m.provides.clone(),
+            }],
+            Self::Quilt(m) => vec![ModEntry {
+                id: m.quilt_loader.id.clone(),
+                version: m.quilt_loader.version.clone(),
+                name: m.quilt_loader.metadata.name.clone(),
+                authors: m
+                    .quilt_loader
+                    .metadata
+                    .contributors
+                    .keys()
+                    .cloned()
+                    .collect(),
+                provides: Vec::new(),
+            }],
+            Self::ForgeLegacy(entries) => entries
+                .iter()
+                .map(|m| {
+                    let mut authors = m.author_list.clone();
+                    for author in &m.authors {
+                        push_author(&mut authors, author);
+                    }
+
+                    ModEntry {
+                        id: m.modid.clone(),
+                        version: m.version.clone(),
+                        name: m.name.clone(),
+                        authors,
+                        provides: Vec::new(),
+                    }
+                })
+                .collect(),
+            Self::Forge(m) | Self::NeoForge(m) => m
+                .mods
+                .iter()
+                .map(|entry| {
+                    let mut authors = author_value(entry.authors.as_ref());
+                    if authors.is_empty()
+                        && let Some(root) = &m.authors
+                    {
+                        push_author(&mut authors, root);
+                    }
+
+                    ModEntry {
+                        id: entry.mod_id.clone(),
+                        version: entry.version.clone(),
+                        name: entry.display_name.clone(),
+                        authors,
+                        provides: Vec::new(),
+                    }
+                })
+                .collect(),
+            Self::Bukkit(m) => vec![plugin_entry(
+                &m.name,
+                &m.version,
+                &m.authors,
+                m.author.as_deref(),
+            )],
+            Self::Bungee(m) => vec![plugin_entry(
+                &m.name,
+                &m.version,
+                &m.authors,
+                m.author.as_deref(),
+            )],
+            Self::Paper(m) => vec![plugin_entry(
+                &m.name,
+                &m.version,
+                &m.authors,
+                m.author.as_deref(),
+            )],
+            Self::Velocity(m) => vec![ModEntry {
+                id: m.id.clone(),
+                version: m.version.clone(),
+                name: m.name.clone(),
+                authors: m.authors.clone(),
+                provides: Vec::new(),
+            }],
+        }
+    }
+}
+
+fn plugin_entry(name: &str, version: &str, authors: &[String], author: Option<&str>) -> ModEntry {
+    let mut names = authors.to_vec();
+    if let Some(author) = author {
+        push_author(&mut names, author);
+    }
+
+    ModEntry {
+        id: name.to_owned(),
+        version: Some(version.to_owned()),
+        name: Some(name.to_owned()),
+        authors: names,
+        provides: Vec::new(),
+    }
+}
+
+fn author_values(values: &[Value]) -> Vec<String> {
+    let mut authors = Vec::new();
+    for value in values {
+        if let Some(name) = author_value(Some(value)).into_iter().next() {
+            push_author(&mut authors, &name);
+        }
+    }
+    authors
+}
+
+fn author_value(value: Option<&Value>) -> Vec<String> {
+    match value {
+        Some(Value::String(name)) => vec![name.clone()],
+        Some(Value::Array(values)) => {
+            let mut authors = Vec::new();
+            for value in values {
+                if let Some(name) = value.as_str() {
+                    push_author(&mut authors, name);
+                }
+            }
+            authors
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn push_author(authors: &mut Vec<String>, name: &str) {
+    if !name.is_empty() && !authors.iter().any(|known| known.eq_ignore_ascii_case(name)) {
+        authors.push(name.to_owned());
     }
 }
 
