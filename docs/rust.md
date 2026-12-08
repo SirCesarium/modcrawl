@@ -179,19 +179,6 @@ the classes they share.
 The buffer variants are for archives you already hold in memory. The labels you
 pass become the `jar` or `files` values in the report.
 
-### Lower-level side helpers
-
-Requires the `classfile` feature. They live in the `classfile` module and are
-not re-exported at the crate root.
-
-| Function | Returns |
-| --- | --- |
-| `scan_mod_side<R: Read + Seek>(manager: &mut ZipManager<R>)` | `Result<Option<Side>>` |
-| `references_server_classes<R: Read + Seek>(manager: &mut ZipManager<R>)` | `Result<bool>` |
-
-They take a `ZipManager` from `zipcrawl` and are used by `side`. Most callers
-should use `side` or `side_report` instead.
-
 ## Types and serialization
 
 Every result type implements `serde`'s `Serialize`, but not `Deserialize`. The
@@ -277,10 +264,17 @@ let file = REGISTRY.metadata_file_path(&ModType::Fabric);
 ```
 
 `Registry` also exposes `detect`, `find_metadata_file`, `extract_deps`, and
-`read_metadata`, and the `ModHandler` trait describes one loader. The high-level
-functions (`identify`, `read_metadata`, `analyze`, `side`) use the built-in
-`REGISTRY`; registering a custom handler on a separate `Registry` does not
-change their behavior.
+`read_metadata`, and the `ModHandler` trait describes one loader. `detect` and
+`find_metadata_file` take the entry names as `&[&str]`, so a custom registry
+never needs a `zipcrawl` type:
+
+```rust
+let mod_type = REGISTRY.detect(&["fabric.mod.json", "quilt.mod.json"]);
+```
+
+The high-level functions (`identify`, `read_metadata`, `analyze`, `side`) use
+the built-in `REGISTRY`; registering a custom handler on a separate `Registry`
+does not change their behavior.
 
 ## Related
 

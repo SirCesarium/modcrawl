@@ -44,9 +44,10 @@ pub fn analyze_reader<R: Read>(reader: &mut R, include_jij: bool) -> Result<DepR
 
 fn analyze_impl<R: Read + Seek>(mng: &mut ZipManager<R>, include_jij: bool) -> Result<DepReport> {
     let entries = mng.entries()?;
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
     let mod_type = REGISTRY.detect_archive(mng)?;
 
-    let mut dependencies = match REGISTRY.find_metadata_file(&mod_type, &entries) {
+    let mut dependencies = match REGISTRY.find_metadata_file(&mod_type, &names) {
         Some(file) => {
             let raw = read_metadata_string(mng, file)?;
             let deps = match panic::catch_unwind(|| REGISTRY.extract_deps(&mod_type, &raw)) {

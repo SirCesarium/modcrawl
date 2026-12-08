@@ -57,26 +57,13 @@ mod tests {
 
     #[test]
     fn registry_detect_dual_fabric_quilt() {
-        use zipcrawl::ZipEntry;
-
         let mut registry = Registry::new();
         register_all(&mut registry);
 
-        let entries = vec![
-            ZipEntry {
-                name: "fabric.mod.json".to_owned(),
-                is_dir: false,
-                size: 0,
-                crc: 0,
-            },
-            ZipEntry {
-                name: "quilt.mod.json".to_owned(),
-                is_dir: false,
-                size: 0,
-                crc: 0,
-            },
-        ];
-        assert_eq!(registry.detect(&entries), ModType::Fabric);
+        assert_eq!(
+            registry.detect(&["fabric.mod.json", "quilt.mod.json"]),
+            ModType::Fabric
+        );
     }
 
     #[test]

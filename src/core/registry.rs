@@ -2,7 +2,7 @@
 
 use std::io::{Read, Seek};
 
-use zipcrawl::{ZipEntry, ZipManager};
+use zipcrawl::ZipManager;
 
 use crate::core::dep::types::DepEntry;
 use crate::core::detect_mod_type::{ForgeModFormat, ModType};
@@ -19,6 +19,9 @@ pub trait ModHandler: Send + Sync {
     /// Returns the metadata files that identify this mod type.
     fn detection_files(&self) -> &'static [&'static str];
 
+    /// Returns the metadata files this handler reads.
+    ///
+    /// Defaults to the detection files.
     fn metadata_files(&self) -> &'static [&'static str] {
         self.detection_files()
     }
@@ -68,15 +71,15 @@ impl Registry {
         self.handlers.push(handler);
     }
 
-    /// Detects the mod type from a JAR's entry list.
+    /// Detects the mod type from a JAR's entry names.
     ///
     /// The first registered handler whose detection file is present wins.
     /// Returns [`ModType::Unknown`] when nothing matches.
     #[must_use]
-    pub fn detect(&self, entries: &[ZipEntry]) -> ModType {
+    pub fn detect(&self, entries: &[&str]) -> ModType {
         for handler in &self.handlers {
             for file in handler.detection_files() {
-                if entries.iter().any(|e| e.name.as_str() == *file) {
+                if entries.contains(file) {
                     return handler.mod_type();
                 }
             }
@@ -89,7 +92,8 @@ impl Registry {
         mng: &mut ZipManager<R>,
     ) -> Result<ModType> {
         let entries = mng.entries()?;
-        let mut mod_type = self.detect(&entries);
+        let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        let mut mod_type = self.detect(&names);
 
         if mod_type == ModType::Forge(ForgeModFormat::ModsToml)
             && let Ok(raw) = read_metadata_string(mng, "META-INF/mods.toml")
@@ -101,15 +105,15 @@ impl Registry {
         Ok(mod_type)
     }
 
+    /// Returns the metadata file this handler reads for `mod_type`.
+    ///
+    /// The first file in [`ModHandler::metadata_files`] that is present in
+    /// `entries` wins.
     #[must_use]
-    pub fn find_metadata_file(
-        &self,
-        mod_type: &ModType,
-        entries: &[ZipEntry],
-    ) -> Option<&'static str> {
+    pub fn find_metadata_file(&self, mod_type: &ModType, entries: &[&str]) -> Option<&'static str> {
         let handler = self.handler(mod_type)?;
         for file in handler.metadata_files() {
-            if entries.iter().any(|e| e.name.as_str() == *file) {
+            if entries.contains(file) {
                 return Some(*file);
             }
         }
@@ -228,28 +232,17 @@ mod tests {
         }
     }
 
-    fn entry(name: &str) -> ZipEntry {
-        ZipEntry {
-            name: name.to_owned(),
-            is_dir: false,
-            size: 0,
-            crc: 0,
-        }
-    }
-
     #[test]
     fn registry_detect_empty() {
         let r = Registry::new();
-        let entries = vec![entry("fabric.mod.json")];
-        assert_eq!(r.detect(&entries), ModType::Unknown);
+        assert_eq!(r.detect(&["fabric.mod.json"]), ModType::Unknown);
     }
 
     #[test]
     fn registry_detect_single_match() {
         let mut r = Registry::new();
         r.register(Box::new(MockFabricHandler));
-        let entries = vec![entry("fabric.mod.json")];
-        assert_eq!(r.detect(&entries), ModType::Fabric);
+        assert_eq!(r.detect(&["fabric.mod.json"]), ModType::Fabric);
     }
 
     #[test]
@@ -257,16 +250,17 @@ mod tests {
         let mut r = Registry::new();
         r.register(Box::new(MockPaperHandler));
         r.register(Box::new(MockForgeHandler));
-        let entries = vec![entry("paper-plugin.yml"), entry("META-INF/mods.toml")];
-        assert_eq!(r.detect(&entries), ModType::Plugin(PluginType::Paper));
+        assert_eq!(
+            r.detect(&["paper-plugin.yml", "META-INF/mods.toml"]),
+            ModType::Plugin(PluginType::Paper)
+        );
     }
 
     #[test]
     fn registry_detect_no_match() {
         let mut r = Registry::new();
         r.register(Box::new(MockFabricHandler));
-        let entries = vec![entry("some-random-file.txt")];
-        assert_eq!(r.detect(&entries), ModType::Unknown);
+        assert_eq!(r.detect(&["some-random-file.txt"]), ModType::Unknown);
     }
 
     #[test]

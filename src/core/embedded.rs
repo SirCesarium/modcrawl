@@ -30,7 +30,10 @@ pub(crate) fn read_raw<R: Read + Seek>(
             return Ok(());
         };
 
-        let Some(file) = REGISTRY.find_metadata_file(&mod_type, &nested.entries()?) else {
+        let entries = nested.entries()?;
+        let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+
+        let Some(file) = REGISTRY.find_metadata_file(&mod_type, &names) else {
             return Ok(());
         };
 

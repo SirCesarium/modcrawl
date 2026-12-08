@@ -168,9 +168,10 @@ pub(crate) fn read_metadata_string<R: Read + Seek>(
 
 pub(crate) fn read_metadata_impl<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<ModMetadata> {
     let entries = mng.entries()?;
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
     let mod_type = REGISTRY.detect_archive(mng)?;
 
-    let Some(file) = REGISTRY.find_metadata_file(&mod_type, &entries) else {
+    let Some(file) = REGISTRY.find_metadata_file(&mod_type, &names) else {
         return read_embedded(mng);
     };
 

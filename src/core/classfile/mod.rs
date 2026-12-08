@@ -341,7 +341,7 @@ const MOD_NEEDLES: [&[u8]; 6] = [
 /// # Errors
 ///
 /// Returns an error if archive entries cannot be read.
-pub fn scan_mod_side<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<Option<Side>> {
+pub(crate) fn scan_mod_side<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<Option<Side>> {
     let mut sides = Vec::new();
     scan_archive_mod_side(manager, &mut sides)?;
 
@@ -385,7 +385,9 @@ const SERVER_CLASS_NEEDLE: &[u8] = b"net/minecraft/server/";
 /// # Errors
 ///
 /// Returns an error if archive entries cannot be read.
-pub fn references_server_classes<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<bool> {
+pub(crate) fn references_server_classes<R: Read + Seek>(
+    manager: &mut ZipManager<R>,
+) -> Result<bool> {
     for entry in manager.entries()? {
         if entry.is_dir || !is_class_entry(&entry.name) {
             continue;
