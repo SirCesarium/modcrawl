@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-08
+
 ### Added
 
 - `modcrawl filter`: select JARs by detected loader and side, print only their
