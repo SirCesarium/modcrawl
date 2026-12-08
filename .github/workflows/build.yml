@@ -76,7 +76,15 @@ jobs:
       - name: Build .rpm package
         if: runner.os == 'Linux'
         shell: bash
-        run: cargo generate-rpm --target "${{ matrix.target }}" -o _packages/
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r \
+            '.packages[] | select(.name == "modcrawl") | .version')
+
+          # RPM versions cannot contain '-', so a prerelease becomes 1.0.0~rc.1.
+          rpm_version="${version//-/\~}"
+
+          cargo generate-rpm --target "${{ matrix.target }}" -o _packages/ \
+            -s "version = \"$rpm_version\""
 
       - name: Rename Linux installers
         if: runner.os == 'Linux'
