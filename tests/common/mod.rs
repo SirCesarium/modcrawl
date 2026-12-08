@@ -98,6 +98,146 @@ pub fn demo_class_jar() -> TempJar {
     TempJar::from_entries(&[("com/example/DemoClass.class", bytes.as_slice())])
 }
 
+fn pool_utf8(pool: &mut Vec<Vec<u8>>, text: &str) -> u16 {
+    let mut entry = vec![0x01];
+    entry.extend_from_slice(&u16::try_from(text.len()).expect("fits a u16").to_be_bytes());
+    entry.extend_from_slice(text.as_bytes());
+    pool.push(entry);
+
+    u16::try_from(pool.len()).expect("fits a u16")
+}
+
+fn pool_class(pool: &mut Vec<Vec<u8>>, name: &str) -> u16 {
+    let name_index = pool_utf8(pool, name);
+    let mut entry = vec![0x07];
+    entry.extend_from_slice(&name_index.to_be_bytes());
+    pool.push(entry);
+
+    u16::try_from(pool.len()).expect("fits a u16")
+}
+
+fn annotation_attribute(pool: &mut Vec<Vec<u8>>, annotation: &[u8]) -> Vec<u8> {
+    let name_index = pool_utf8(pool, "RuntimeVisibleAnnotations");
+    let mut body = Vec::new();
+    body.extend_from_slice(&1u16.to_be_bytes());
+    body.extend_from_slice(annotation);
+
+    let mut attribute = Vec::new();
+    attribute.extend_from_slice(&name_index.to_be_bytes());
+    attribute.extend_from_slice(
+        &u32::try_from(body.len())
+            .expect("attribute fits a u32")
+            .to_be_bytes(),
+    );
+    attribute.extend_from_slice(&body);
+    attribute
+}
+
+fn string_element(name_index: u16, value_index: u16) -> Vec<u8> {
+    let mut element = Vec::new();
+    element.extend_from_slice(&name_index.to_be_bytes());
+    element.push(b's');
+    element.extend_from_slice(&value_index.to_be_bytes());
+    element
+}
+
+fn mixin_annotation(pool: &mut Vec<Vec<u8>>, target: &str) -> Vec<u8> {
+    let type_index = pool_utf8(pool, "Lorg/spongepowered/asm/mixin/Mixin;");
+    let name_index = pool_utf8(pool, "targets");
+    let target_index = pool_utf8(pool, target);
+
+    let mut annotation = Vec::new();
+    annotation.extend_from_slice(&type_index.to_be_bytes());
+    annotation.extend_from_slice(&1u16.to_be_bytes());
+    annotation.extend_from_slice(&string_element(name_index, target_index));
+    annotation
+}
+
+fn class_header(pool: &[Vec<u8>], this_class: u16, super_class: u16) -> Vec<u8> {
+    let mut bytes = vec![0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x34];
+    let cp_count = u16::try_from(pool.len() + 1).expect("fits a u16");
+
+    bytes.extend_from_slice(&cp_count.to_be_bytes());
+    for entry in pool {
+        bytes.extend_from_slice(entry);
+    }
+
+    bytes.extend_from_slice(&0x0021u16.to_be_bytes());
+    bytes.extend_from_slice(&this_class.to_be_bytes());
+    bytes.extend_from_slice(&super_class.to_be_bytes());
+    bytes
+}
+
+/// A class annotated with `@Mixin(targets = target)`.
+pub fn mixin_class_bytes(class_name: &str, target: &str) -> Vec<u8> {
+    let mut pool = Vec::new();
+    let this_class = pool_class(&mut pool, class_name);
+    let super_class = pool_class(&mut pool, "java/lang/Object");
+    let annotation = mixin_annotation(&mut pool, target);
+    let attribute = annotation_attribute(&mut pool, &annotation);
+
+    let mut bytes = class_header(&pool, this_class, super_class);
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&attribute);
+    bytes
+}
+
+/// A `@Mixin` class whose `method` injects at `at` into `target`.
+pub fn mixin_injection_class_bytes(
+    class_name: &str,
+    target: &str,
+    method: &str,
+    at: &str,
+) -> Vec<u8> {
+    let mut pool = Vec::new();
+    let this_class = pool_class(&mut pool, class_name);
+    let super_class = pool_class(&mut pool, "java/lang/Object");
+    let class_annotation = mixin_annotation(&mut pool, target);
+    let class_attribute = annotation_attribute(&mut pool, &class_annotation);
+
+    let inject_type = pool_utf8(&mut pool, "Lorg/spongepowered/asm/mixin/injection/Inject;");
+    let method_name = pool_utf8(&mut pool, "method");
+    let method_value = pool_utf8(&mut pool, method);
+    let at_name = pool_utf8(&mut pool, "at");
+    let at_type = pool_utf8(&mut pool, "Lorg/spongepowered/asm/mixin/injection/At;");
+    let value_name = pool_utf8(&mut pool, "value");
+    let value_index = pool_utf8(&mut pool, at);
+
+    let mut at_annotation = Vec::new();
+    at_annotation.extend_from_slice(&at_type.to_be_bytes());
+    at_annotation.extend_from_slice(&1u16.to_be_bytes());
+    at_annotation.extend_from_slice(&string_element(value_name, value_index));
+
+    let mut annotation = Vec::new();
+    annotation.extend_from_slice(&inject_type.to_be_bytes());
+    annotation.extend_from_slice(&2u16.to_be_bytes());
+    annotation.extend_from_slice(&string_element(method_name, method_value));
+    annotation.extend_from_slice(&at_name.to_be_bytes());
+    annotation.push(b'@');
+    annotation.extend_from_slice(&at_annotation);
+
+    let attribute = annotation_attribute(&mut pool, &annotation);
+
+    let name_index = pool_utf8(&mut pool, method);
+    let descriptor_index = pool_utf8(&mut pool, "()V");
+
+    let mut bytes = class_header(&pool, this_class, super_class);
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&0x0001u16.to_be_bytes());
+    bytes.extend_from_slice(&name_index.to_be_bytes());
+    bytes.extend_from_slice(&descriptor_index.to_be_bytes());
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&attribute);
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&class_attribute);
+    bytes
+}
+
 /// Create a minimal Fabric mod fixture.
 pub fn fabric_jar(id: &str, version: &str) -> TempJar {
     let manifest = format!(
