@@ -106,7 +106,7 @@ Start with the command reference, then dig into the analysis each command perfor
 	<DocCard
 		href="/docs/filter"
 		title="Filter"
-		description="Select JARs by loader and side, print their paths, or run a command on each match."
+		description="Select JARs by loader, side, features, or dependency relationships."
 	/>
 	<DocCard
 		href="/docs/classes"

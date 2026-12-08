@@ -8,15 +8,17 @@ section: "Analysis"
 ---
 
 `mixins` reads class-level `@Mixin` annotations and prints the classes they
-target. With several JARs it can also report targets that more than one JAR
-mixes into.
+target. With several JARs it can group targets that more than one JAR mixes
+into, or find method-level injectors that land on the same target method.
 
 ## Usage
 
 ```bash
 modcrawl mixins MyMod.jar
 modcrawl mixins mods/ --overlaps
-modcrawl mixins mods/ --overlaps --json
+modcrawl mixins mods/ --overlaps --pairs
+modcrawl mixins mods/ --conflicts
+modcrawl mixins mods/ --conflicts --json
 ```
 
 ## Options
@@ -24,17 +26,26 @@ modcrawl mixins mods/ --overlaps --json
 | Option | Meaning |
 | --- | --- |
 | `-o, --overlaps` | Report targets mixed into by more than one JAR. |
-| `-q, --quiet` | Print mixin class names, or target names with `--overlaps`. |
+| `--pairs` | Group `--overlaps` output by JAR pair instead of by target. |
+| `--conflicts` | Report injectors from different JARs that target the same method. |
+| `-q, --quiet` | Print mixin class names, target names, JAR pairs, or conflicting methods. |
 | `--strict` | Fail when any class file cannot be parsed instead of skipping it. |
 
 `mixins` also accepts `-j, --json` and the scanning options shared by every
 command; see [`commands`](/docs/commands).
 
+`--pairs` requires `--overlaps`. `--conflicts` cannot be combined with
+`--overlaps`.
+
 ## What is extracted
 
-`mixins` reads class-level `@Mixin` annotations and their `value` and `targets`
-elements, which may name one class or several. Method-level annotations such as
-`@Inject` or `@Redirect` are not inspected.
+At class level, `mixins` reads `@Mixin` and its `value` and `targets` elements,
+which may name one class or several. With `--conflicts` it also reads the
+method-level injectors `@Inject`, `@Redirect`, `@ModifyArg`, `@ModifyArgs`,
+`@ModifyVariable`, `@ModifyConstant`, `@Overwrite`, and the MixinExtras
+injectors `@WrapOperation`, `@WrapWithCondition`, `@ModifyReturnValue`, and
+`@ModifyExpressionValue`. It reads the target method and the `@At` injection
+point when the annotation declares one.
 
 Targets use JVM names, such as `net/minecraft/world/level/Level`.
 Classes from embedded JARs keep their `<jar>!/<entry>` prefix in the mixin class
@@ -76,9 +87,34 @@ JAR do not count as an overlap.
 
 `--overlaps --quiet` prints only the target names.
 
+With `--overlaps --pairs`, the report flips: one row per JAR pair and the number
+of targets they share.
+
+```text
+Overlapping mixin pairs
+
+JAR A              JAR B              SHARED
+mods/foo.jar       mods/bar.jar       2
+```
+
+With `--conflicts`, method-level injections are grouped by target class and
+method. Only methods touched by more than one JAR are listed.
+
+```text
+Method-level mixin conflicts
+
+TARGET                          METHOD   JAR            MIXIN                ANNOTATION   AT
+net/minecraft/client/Minecraft  tick     mods/foo.jar   com/example/FooMix   Inject       HEAD
+net/minecraft/client/Minecraft  tick     mods/bar.jar   com/example/BarMix   Redirect     ...
+```
+
+Two injectors from the same JAR are not a conflict: the mod author can
+coordinate them. The `AT` column is `-` when the annotation does not declare a
+reachable injection point.
+
 A JAR with no mixins prints `No mixins found.` on standard error. With
 `--overlaps`, an empty text report prints `No overlapping mixin targets found.`
-instead.
+instead; `--pairs` and `--conflicts` have their own empty messages.
 
 ## JSON
 
@@ -114,6 +150,37 @@ With `--overlaps`, the JSON is an array of overlap objects:
 ```
 
 `--overlaps --json` prints the overlap report instead of the per-JAR entries.
+
+With `--overlaps --pairs`, the JSON is an array of pairs:
+
+```json
+[
+  {
+    "jar_a": "mods/foo.jar",
+    "jar_b": "mods/bar.jar",
+    "shared_targets": ["net/minecraft/world/level/Level"]
+  }
+]
+```
+
+With `--conflicts`, the JSON is an array of method-level conflicts:
+
+```json
+[
+  {
+    "target": "net/minecraft/client/Minecraft",
+    "method": "tick",
+    "injections": [
+      {
+        "jar": "mods/foo.jar",
+        "mixin_class": "com/example/FooMix",
+        "annotation": "Inject",
+        "at": "HEAD"
+      }
+    ]
+  }
+]
+```
 
 ## Related
 

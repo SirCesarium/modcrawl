@@ -42,18 +42,21 @@ modcrawl dep MyMod.jar
 modcrawl side mods/
 modcrawl grep "net/minecraft/world" *.jar --quiet
 modcrawl mixins mods/ --overlaps
+modcrawl mixins mods/ --conflicts
 modcrawl dupes *.jar
 
 modcrawl dep -r --exclude disabled mods/
 modcrawl filter mods/ --loader fabric --side client
+modcrawl filter mods/ --has-mixins
+modcrawl filter mods/ --orphans-of sodium --include-target
 modcrawl filter mods/ --side client --paths
 modcrawl filter mods/ --loader fabric --exec mv -v -- {} {}.disabled
 ```
 
 ## Cleaning a mods folder
 
-`filter` selects JARs by loader and side in one pass. Review the matches before
-touching anything:
+`filter` selects JARs by loader, side, features, or dependency relationships.
+Review the matches before touching anything:
 
 ```bash
 modcrawl filter mods/ --loader fabric --side client
@@ -89,10 +92,10 @@ the command. See the [filter reference](docs/filter.md) for `--exec`, `--paths`,
 | `metadata` | `meta`, `md` | Extract mod and plugin metadata (name, ID, version, authors, etc.) | `-j`, `--json` |
 | `loader` | `t`, `ty`, `type` | Detect mod loader or server plugin platform | `-j`, `--json` |
 | `side` | `sd` | Classify mods and plugins as `client`, `server`, `both`, or `unknown` | `-j`, `--json` |
-| `filter` | — | Select JARs by loader and side, print their paths, or run a command on each match | `--loader`, `--side`, `--paths`, `-0`, `--exec`, `-j`, `--json` |
+| `filter` | — | Select JARs by loader, side, features, or dependencies; print their paths or run a command per match | `--loader`, `--side`, `--id`, `--author`, `--entry`, `--has-*`, `--depends-on`, `--orphans-of`, `--missing-deps`, `--paths`, `-0`, `--exec`, `-j`, `--json` |
 | `classes` | `c`, `cls` | List all `.class` files with Java classfile version and access flags | `--strict`, `-j`, `--json` |
 | `grep` | `g`, `search` | Search strings in constant pools of `.class` files | `-q`, `--quiet`, `--limit <N>`, `--strict`, `-j`, `--json` |
-| `mixins` | `m`, `mixin` | Extract `@Mixin` targets or detect overlapping conflicts across JARs | `-o`, `--overlaps`, `-q`, `--quiet`, `--strict`, `-j`, `--json` |
+| `mixins` | `m`, `mixin` | Extract `@Mixin` targets, overlapping targets, or method-level injection conflicts | `-o`, `--overlaps`, `--pairs`, `--conflicts`, `-q`, `--quiet`, `--strict`, `-j`, `--json` |
 | `dupes` | `dp`, `duplicate` | Detect duplicate classes and classpath collisions across multiple JARs | `-b`, `--by-class`, `-c`, `--count`, `-j`, `--json` |
 
 ### Common Options
@@ -181,6 +184,9 @@ fn main() -> Result<()> {
     Ok(())
 }
 ```
+
+`GraphBuilder` and `DependencyGraph` resolve ids, aliases, dependencies, orphans,
+and conflicts across many JARs. See the [dependency graph guide](docs/graph.md).
 
 ### npm
 

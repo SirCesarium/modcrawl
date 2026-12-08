@@ -141,4 +141,6 @@ With several JARs, the JSON is an array of reports instead of one object.
 
 - [`metadata`](/docs/metadata): the raw dependency fields each loader declares.
 - [`loader`](/docs/loader): which platform owns the JAR.
+- [`filter`](/docs/filter): select JARs by their dependency relationships.
+- [`graph`](/docs/graph): resolve dependencies across many JARs from Rust.
 - [`dupes`](/docs/dupes): classes that collide across JARs.

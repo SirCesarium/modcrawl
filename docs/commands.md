@@ -19,10 +19,10 @@ support `--json`.
 | [`loader`](/docs/loader) | `t`, `ty`, `type` | Which loader or plugin platform owns the JAR? |
 | [`dep`](/docs/dep) | `d`, `deps`, `dependencies` | Which dependencies are declared, and which JARs are bundled? |
 | [`side`](/docs/side) | `sd` | Is it `client`, `server`, `both`, or `unknown`? |
-| [`filter`](/docs/filter) | — | Which JARs match this loader and side? |
+| [`filter`](/docs/filter) | — | Which JARs match these loader, side, feature, or dependency predicates? |
 | [`classes`](/docs/classes) | `c`, `cls` | Which classes does it ship, and which Java version do they target? |
 | [`grep`](/docs/grep) | `g`, `search` | Which constant-pool entries contain this string? |
-| [`mixins`](/docs/mixins) | `m`, `mixin` | Which targets do its mixins touch, and which overlap across JARs? |
+| [`mixins`](/docs/mixins) | `m`, `mixin` | Which targets do its mixins touch, which overlap across JARs, and which inject into the same method? |
 | [`dupes`](/docs/dupes) | `dp`, `duplicate` | Which classes appear in more than one JAR? |
 
 ## Inputs
@@ -80,7 +80,8 @@ JARs keep their `<jar>!/<entry>` prefix.
 
 `grep --limit` only truncates the text output; `--json` returns every match.
 `mixins --overlaps --json` returns the overlap report instead of the per-JAR
-entries. `dupes --count` wins over `--by-class`.
+entries; `--pairs` and `--conflicts` replace it with their own reports.
+`dupes --count` wins over `--by-class`.
 
 Colors are stripped automatically when output is piped or redirected.
 

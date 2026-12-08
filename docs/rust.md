@@ -118,6 +118,28 @@ reader APIs require `Read`.
 JARs are always scanned, and dependencies they bundle are always filtered out of
 the dependency list.
 
+`ModMetadata::entries()` returns every `ModEntry` an archive declares. Most
+loaders declare one; Forge and legacy Forge can declare several.
+
+### Dependency graph
+
+`DependencyGraph` resolves identities and dependencies across a set of JARs.
+See the [dependency graph guide](/docs/graph) for the node model and query
+semantics.
+
+| Function | Returns |
+| --- | --- |
+| `GraphBuilder::new()` | An empty builder. |
+| `builder.add_path(path: &Path)` | `Result<()>` for one JAR on disk. |
+| `builder.add_buffer(label: &str, bytes: &[u8])` | `Result<()>` for an in-memory JAR. |
+| `builder.include_entries(bool)` | Keep outer entry names on each node. |
+| `builder.build()` | `DependencyGraph`. |
+
+The graph exposes `nodes`, `providers`, `declarers`, `dependencies_of`,
+`dependents_of`, `transitive_dependencies_of`, `transitive_dependents_of`,
+`orphans_if_removed`, `missing_dependencies`, `duplicate_ids`,
+`incompatibilities`, and `report`.
+
 ### Sides
 
 | Function | Returns |
@@ -150,6 +172,8 @@ Requires the `classfile` feature.
 | `mixins_reader<R: Read>(reader: &mut R)` | `Result<Vec<MixinEntry>>` |
 | `scan_mixins(path: &Path)` | `Result<ClassScan<MixinEntry>>` |
 | `scan_mixins_reader<R: Read>(reader: &mut R)` | `Result<ClassScan<MixinEntry>>` |
+| `scan_mixin_injections(path: &Path)` | `Result<ClassScan<MixinInjection>>` |
+| `scan_mixin_injections_reader<R: Read>(reader: &mut R)` | `Result<ClassScan<MixinInjection>>` |
 
 The `list_*`, `grep`, and `mixins` functions return only the entries that
 parsed. The `scan_*` functions also return a `skipped` list with the class files
@@ -167,6 +191,10 @@ Requires the `classfile` feature.
 | `find_mixin_overlaps(paths: &[&Path])` | `Result<Vec<MixinOverlap>>` |
 | `find_mixin_overlaps_buffers(jars: &[(&str, &[u8])])` | `Result<Vec<MixinOverlap>>` |
 | `group_mixin_overlaps(entries: &[(String, MixinEntry)])` | `Vec<MixinOverlap>` |
+| `group_mixin_pairs(overlaps: &[MixinOverlap])` | `Vec<MixinPairOverlap>` |
+| `find_mixin_conflicts(paths: &[&Path])` | `Result<Vec<MixinConflict>>` |
+| `find_mixin_conflicts_buffers(jars: &[(&str, &[u8])])` | `Result<Vec<MixinConflict>>` |
+| `group_mixin_conflicts(entries: &[(String, MixinInjection)])` | `Vec<MixinConflict>` |
 
 ```rust
 use std::path::Path;
@@ -198,6 +226,7 @@ JSON shapes match the CLI's `--json` output.
 | `Side` | `Client`, `Server`, `Both`, or `Unknown`. | Lowercase, such as `"client"`. |
 | `SideReport` | `mod_type` and `side`. | `side` only. |
 | `ModMetadata` | Parsed metadata for one loader. | A flat object with a `"type"` key. |
+| `ModEntry` | One mod or plugin identity. | `id`, `version`, `name`, `authors`, `provides`. |
 | `DepKind` | Dependency semantics. | The Rust variant name, such as `"Required"`. |
 | `VersionRange` | Structured version bounds. | `min`, `max`, `min_inclusive`, `max_inclusive`, `raw`. |
 | `DepEntry` | One declared dependency. | `name`, `kind`, `version_range`. |
@@ -210,6 +239,16 @@ JSON shapes match the CLI's `--json` output.
 | `MixinEntry` | One `@Mixin` target. | `mixin_class`, `target`. |
 | `MixinOverlap` | A target shared by several JARs. | `target`, `mixins`. |
 | `OverlapEntry` | One contributor to an overlap. | `jar`, `mixin_class`. |
+| `MixinPairOverlap` | A JAR pair and the targets it shares. | `jar_a`, `jar_b`, `shared_targets`. |
+| `MixinInjection` | One method-level injector. | `mixin_class`, `target`, `annotation`, `method`, `at`. |
+| `MixinConflict` | A target method touched by several JARs. | `target`, `method`, `injections`. |
+| `ConflictInjection` | One contributor to a conflict. | `jar`, `mixin_class`, `annotation`, `at`. |
+| `ModNode` | One JAR in the dependency graph. | `file`, `loader`, `side`, `mods`, `dependencies`, `features`, `entries`. |
+| `JarFeatures` | Archive-level features. | One boolean per feature. |
+| `GraphReport` | A graph snapshot and its findings. | `nodes`, `missing_dependencies`, `duplicate_ids`, `incompatibilities`. |
+| `MissingDep` | A required dependency absent from the graph. | `file`, `id`, `version_range`. |
+| `DuplicateId` | An id declared by several JARs. | `id`, `loader`, `files`. |
+| `IncompatiblePair` | A declared incompatibility that is present. | `file`, `target`, `id`. |
 | `DupEntry` | A class found in several JARs. | `class_name`, `files`. |
 | `ConflictEntry` | A pair of JARs and their shared classes. | `file_a`, `file_b`, `classes`. |
 

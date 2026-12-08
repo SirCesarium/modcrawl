@@ -19,6 +19,6 @@
   },
   {
     "name": "Library",
-    "pages": ["rust", "wasm", "typescript"]
+    "pages": ["rust", "graph", "wasm", "typescript"]
   }
 ]

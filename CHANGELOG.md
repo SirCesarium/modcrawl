@@ -10,8 +10,27 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `modcrawl filter`: select JARs by detected loader and side, print only their
   paths (`--paths`, `-0`), or run a command once per match (`--exec`), without
-  `jq` or `xargs`.
+  `jq` or `xargs`. Filter JARs further by id (`--id`), author (`--author`),
+  archive entry (`--entry`), archive features (`--has-mixins`, `--has-jij`,
+  `--has-datapack`, `--has-resourcepack`, and related flags), dependencies
+  (`--depends-on`, `--dependency-of`, `--orphans-of`, `--missing-deps`), or
+  findings (`--incompatible`, `--duplicate-id`, `--mixin-overlap`).
+- `DependencyGraph` and `GraphBuilder`: resolve mod ids and `provides` aliases
+  across a set of JARs, then query dependencies, dependents, orphans, missing
+  dependencies, duplicate ids, and incompatibilities.
+- `ModEntry` and `ModMetadata::entries()`: every mod or plugin identity declared
+  by one archive, including multi-mod Forge files.
+- `JarFeatures`: archive-level mixins, jar-in-jar, datapack, resourcepack,
+  access widener, services, and native-library detection.
+- `mixins --pairs`: group overlapping mixin targets by JAR pair.
+- `mixins --conflicts`: report method-level injectors from different JARs that
+  target the same method, with the injection point when available.
 - The `classify_json` WebAssembly export, returning a JAR's loader and side.
+
+### Changed
+
+- `mixins`, `mixins --overlaps`, `mixins --pairs`, and `mixins --conflicts`
+  print the mixin class name without the archive's `.class` suffix.
 
 ## [1.0.0-rc.1] - 2026-12-07
 
