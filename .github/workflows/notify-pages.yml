@@ -1,0 +1,32 @@
+# Rebuilds the website at modcrawl.github.io when its sources change on main.
+name: Notify website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch website deployment
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.PAGES_DISPATCH_TOKEN }}
+          script: |
+            await github.request('POST /repos/{owner}/{repo}/dispatches', {
+              owner: 'modcrawl',
+              repo: 'modcrawl.github.io',
+              event_type: 'modcrawl-site',
+              client_payload: {
+                sha: context.sha,
+                ref: context.ref,
+              },
+            });
