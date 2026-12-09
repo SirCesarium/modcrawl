@@ -1,7 +1,8 @@
 <div align="center">
 
-<img src="./web/static/readme/banner.png" alt="Modcrawl banner" />
+<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/banner.png" alt="Modcrawl banner" />
 
+[![Website](https://img.shields.io/badge/docs-modcrawl.github.io-d8b4fe?style=flat-square)](https://modcrawl.github.io)
 [![Crates.io](https://img.shields.io/crates/v/modcrawl?style=flat-square)](https://crates.io/crates/modcrawl)
 [![docs.rs](https://img.shields.io/docsrs/modcrawl?style=flat-square)](https://docs.rs/modcrawl)
 [![npm](https://img.shields.io/npm/v/modcrawl?style=flat-square)](https://www.npmjs.com/package/modcrawl)
@@ -10,28 +11,25 @@
 
 </div>
 
-Analyze **Minecraft mods and plugins** to find out which loader they belong to, which dependencies they have, and even **inspect their byte code** to find out **why your modpack is crashing**.
+Analyze **Minecraft mods and plugins** to find out which loader they belong to, which dependencies they have, and even **inspect their bytecode** to find out **why your modpack is crashing**.
+
+**Documentation:** <https://modcrawl.github.io> · [Commands](https://modcrawl.github.io/docs/commands) · [Guides](https://modcrawl.github.io/docs/client-side-mods) · [Rust](https://modcrawl.github.io/docs/rust) · [npm](https://modcrawl.github.io/docs/typescript)
 
 ## What is `modcrawl`
 
-`modcrawl` is an all-in-one **Minecraft utility** as a **CLI**, a **Rust library**, and an **npm package** designed to **help modpackers** and **server admins** inspect, organize, and debug modpacks without a headache.
+`modcrawl` is a **CLI**, a **Rust library** and an **npm package** that helps modpackers and server admins inspect, organize and debug modpacks without unzipping every JAR by hand.
 
-It helps you quickly answer the everyday questions that pop up while building or fixing a modpack:
-
-- **Clean up mixed mod loaders:** Easily spot and remove leftover Fabric mods in a NeoForge modpack (like when **moving away from Sinytra Connector**) with `modcrawl filter --loader fabric`.
-- **Separate Client, Server, Both, and Unknown:** Quickly **identify client-only mods** mixed into a **server folder** so you can purge them before launching.
-- **Find the culprit behind cryptic crashes:** When a crash log gives you an obfuscated Java method call but doesn't mention which mod broke, trace references directly back to the offending JAR.
-- **Catch conflicts before they happen:** Identify duplicate classes or overlapping mixin targets across multiple mods that might collide on startup.
-- **Inspect metadata instantly:** Check mod loaders, dependencies, versions, and internal file lists without manually unzipping every JAR.
-
-### Example of `modcrawl`'s output
+- **Mixed loaders:** find leftover Fabric mods in a NeoForge pack with `modcrawl filter --loader fabric`.
+- **Client-only mods:** purge them from a server folder before launch.
+- **Cryptic crashes:** trace an obfuscated class or method from a crash log back to the JAR that references it.
+- **Conflicts:** find duplicate classes and overlapping mixin targets before startup fails.
+- **Metadata:** read loaders, dependencies, versions and file lists in one pass.
 
 <div align="center">
 
-![Modcrawl analyzing Create Mod metadata](./web/static/readme/create-metadata.png)
+![Modcrawl analyzing Create Mod metadata](https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/create-metadata.png)
 
 </div>
-
 
 ## Quickstart
 
@@ -42,124 +40,64 @@ modcrawl dep MyMod.jar
 modcrawl side mods/
 modcrawl grep "net/minecraft/world" *.jar --quiet
 modcrawl mixins mods/ --overlaps
-modcrawl mixins mods/ --conflicts
 modcrawl dupes *.jar
-
-modcrawl dep -r --exclude disabled mods/
-modcrawl filter mods/ --loader fabric --side client
-modcrawl filter mods/ --has-mixins
-modcrawl filter mods/ --orphans-of sodium --include-target
 modcrawl filter mods/ --side client --paths
-modcrawl filter mods/ --loader fabric --exec mv -v -- {} {}.disabled
 ```
 
-## Cleaning a mods folder
+Every command accepts files, directories or standard input, and every command
+supports `--json`. See the [commands reference](https://modcrawl.github.io/docs/commands)
+for inputs, scanning options and exit codes.
 
-`filter` selects JARs by loader, side, features, or dependency relationships.
-Review the matches before touching anything:
+## Install
 
-```bash
-modcrawl filter mods/ --loader fabric --side client
-```
+### Prebuilt binaries
 
-`filter` never deletes or moves a file by itself: it only runs the command you
-give it.
-
-```bash
-# Move Fabric leftovers out of a NeoForge folder
-mkdir -p mods-removed
-modcrawl filter mods/ --loader fabric --exec mv -v -- {} mods-removed/
-
-# Disable client-only mods on a server
-modcrawl filter mods/ --side client --exec mv -v -- {} {}.disabled
-
-# Print paths for another tool
-modcrawl filter mods/ --loader fabric --paths
-
-# NUL-separated paths, safe for spaces and newlines
-modcrawl filter mods/ --side client -0 | xargs -0 ls -l
-```
-
-Paths and filters go before `--exec`, because everything after it belongs to
-the command. See the [filter reference](docs/filter.md) for `--exec`, `--paths`,
-`-0`, filters, and JSON output.
-
-## CLI Commands
-
-| Command | Aliases | Description | Key Options |
-| --- | --- | --- | --- |
-| `dep` | `d`, `deps`, `dependencies` | Analyze mod dependencies and find embedded or missing requirements | `--include-jar-in-jar` (`--jij`), `-j`, `--json` |
-| `metadata` | `meta`, `md` | Extract mod and plugin metadata (name, ID, version, authors, etc.) | `-j`, `--json` |
-| `loader` | `t`, `ty`, `type` | Detect mod loader or server plugin platform | `-j`, `--json` |
-| `side` | `sd` | Classify mods and plugins as `client`, `server`, `both`, or `unknown` | `-j`, `--json` |
-| `filter` | — | Select JARs by loader, side, features, or dependencies; print their paths or run a command per match | `--loader`, `--side`, `--id`, `--author`, `--entry`, `--has-*`, `--depends-on`, `--orphans-of`, `--missing-deps`, `--paths`, `-0`, `--exec`, `-j`, `--json` |
-| `classes` | `c`, `cls` | List all `.class` files with Java classfile version and access flags | `--strict`, `-j`, `--json` |
-| `grep` | `g`, `search` | Search strings in constant pools of `.class` files | `-q`, `--quiet`, `--limit <N>`, `--strict`, `-j`, `--json` |
-| `mixins` | `m`, `mixin` | Extract `@Mixin` targets, overlapping targets, or method-level injection conflicts | `-o`, `--overlaps`, `--pairs`, `--conflicts`, `-q`, `--quiet`, `--strict`, `-j`, `--json` |
-| `dupes` | `dp`, `duplicate` | Detect duplicate classes and classpath collisions across multiple JARs | `-b`, `--by-class`, `-c`, `--count`, `-j`, `--json` |
-
-### Common Options
-
-All commands accept files, directories, or standard input (`-`), and share the
-directory scanning and JSON options. See the
-[commands reference](docs/commands.md) for inputs, depth, exclusions, and exit
-status.
-
-## TL;DR - Shut up and let me download
-
-The binaries are uploaded into the [releases](https://github.com/SirCesarium/modcrawl/releases) section of the GitHub repository. You can download the latest version of `modcrawl` for your platform from there.
-
-### Quick downloads
+Download the latest release for your platform from the [releases page](https://github.com/SirCesarium/modcrawl/releases).
 
 <div align="center">
 
-<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-windows-x86_64.msi"><img src="./web/static/readme/windows.png" alt="Modcrawl Windows installer"></a>
-<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-linux-amd64.deb"><img src="./web/static/readme/debian.png" alt="Modcrawl Debian package"></a>
-<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-linux-x86_64.rpm"><img src="./web/static/readme/fedora.png" alt="Modcrawl Fedora package"></a>
-<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-macos-arm64"><img src="./web/static/readme/macos.png" alt="Modcrawl macOS binary"></a>
+<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-windows-x86_64.msi"><img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/windows.png" alt="Modcrawl Windows installer"></a>
+<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-linux-amd64.deb"><img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/debian.png" alt="Modcrawl Debian package"></a>
+<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-linux-x86_64.rpm"><img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/fedora.png" alt="Modcrawl Fedora package"></a>
+<a href="https://github.com/SirCesarium/modcrawl/releases/latest/download/modcrawl-macos-arm64"><img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/macos.png" alt="Modcrawl macOS binary"></a>
 
 </div>
 
-The Windows, Debian, and Fedora buttons download installers; macOS downloads the standalone binary. If you have an uncommon architecture (like `Linux ARM64`) you can check the [releases](https://github.com/SirCesarium/modcrawl/releases) page.
+The Windows, Debian and Fedora buttons download installers; macOS downloads the
+standalone binary. Check the [releases page](https://github.com/SirCesarium/modcrawl/releases)
+for other architectures.
 
-Or even check the [Installation](#installation) section.
+### With cargo
+
+```bash
+cargo install modcrawl
+```
+
+### From source
+
+```bash
+git clone https://github.com/SirCesarium/modcrawl.git
+cd modcrawl
+cargo install --path .
+```
 
 ## Supported loaders
 
-These are the loaders that `modcrawl` currently supports.
-
-*Feel free to contribute to the list by opening a **Pull request**!* ❤️
-
-| Loader | Status | Type |
-| --- | --- | --- |
-| NeoForge | ✅ | Mods |
-| Fabric | ✅ | Mods |
-| Forge | ✅ | Mods |
-| Forge (legacy `<1.12`) | ✅ | Mods |
-| Quilt | ✅ | Mods |
-| Bukkit | ✅ | Plugins |
-| Paper | ✅ | Plugins |
-| Bungee | ✅ | Plugins |
-| Velocity | ✅ | Plugins |
-
-## Installation
-
-First, **make sure** you have the **Rust Programming Language** installed on your machine, if not, [click here](https://rust-lang.org/).
-
-### Install with cargo
-
-- Just run `cargo install modcrawl` and you're good to go!
-
-### Build from source
-
-- Clone the repository `git clone https://github.com/SirCesarium/modcrawl.git` and navigate to the `modcrawl` directory.
-- Install `modcrawl` with `cargo install --path .`.
+| Loader                 | Type    |
+| ---------------------- | ------- |
+| NeoForge               | Mods    |
+| Fabric                 | Mods    |
+| Forge                  | Mods    |
+| Forge (legacy `<1.12`) | Mods    |
+| Quilt                  | Mods    |
+| Bukkit                 | Plugins |
+| Paper                  | Plugins |
+| Bungee                 | Plugins |
+| Velocity               | Plugins |
 
 ## Library usage
 
 ### Rust
-
-Add the crate with Cargo and use the exported detect, metadata, and dependency APIs:
 
 ```bash
 cargo add modcrawl
@@ -185,12 +123,11 @@ fn main() -> Result<()> {
 }
 ```
 
-`GraphBuilder` and `DependencyGraph` resolve ids, aliases, dependencies, orphans,
-and conflicts across many JARs. See the [dependency graph guide](docs/graph.md).
+`GraphBuilder` and `DependencyGraph` resolve ids, aliases, dependencies,
+orphans and conflicts across many JARs. See the [Rust guide](https://modcrawl.github.io/docs/rust)
+and the [dependency graph guide](https://modcrawl.github.io/docs/graph).
 
 ### npm
-
-The WASM package exposes the same core functionality to JavaScript and TypeScript:
 
 ```bash
 npm install modcrawl
@@ -206,21 +143,14 @@ console.log(identify(data));
 console.log(metadata_json(data));
 ```
 
-## Web
+See the [TypeScript guide](https://modcrawl.github.io/docs/typescript) and the
+[WASM bindings](https://modcrawl.github.io/docs/wasm).
 
-There's a **WIP** web version of `modcrawl` that aims to provide all of the features of `modcrawl` in a more user-friendly way and will work completely offline (thanks to `WASM`!). It's still in development (currently there's not even a MVP), so expect some bugs and missing features. Stay tuned in [GitHub Discussions](https://github.com/SirCesarium/modcrawl/discussions) for any major updates :).
-  
-> [!NOTE]
-> There will be structured documentation when the web version reaches a stable state.
->
-> The documentation will provide a deep overview of all the commands and the *API Reference* of the **Rust Library** and the **NPM (TypeScript) Library**
+## Documentation
 
-### Web setup
-
-- Clone the repository `git clone https://github.com/SirCesarium/modcrawl.git` and navigate to the `modcrawl/web` directory.
-- Make sure you have **Bun Runtime** installed on your machine, if not, click [here](https://bun.sh/) to install it.
-- Run `bun install --frozen-lockfile` to install the dependencies.
-- Run `bun run dev` and navigate to `http://127.0.0.1:5173` in your browser.
+The documentation lives at **<https://modcrawl.github.io>**. It covers every
+command, the JSON output, the Rust and npm APIs, and workflow guides for common
+modpack problems. The site is a statically generated SvelteKit app.
 
 ## License
 
