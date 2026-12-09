@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import Badge from '#app/components/Badge.svelte';
+	import Seo from '#app/seo/Seo.svelte';
+	import { docsSchema } from '#app/seo/schema.ts';
+	import { docTitle, site } from '#app/seo/site.ts';
 	import type { LoadedDoc } from './types';
 
 	interface Props {
@@ -8,14 +12,34 @@
 
 	let { doc }: Props = $props();
 	const DocComponent = $derived(doc.component);
+	const isOverview = $derived(doc.slug === 'home');
+	const path = $derived(page.url.pathname);
+
+	const title = $derived(
+		isOverview ? site.docsTitle : docTitle(doc.metadata.seoTitle ?? doc.metadata.title)
+	);
+	const description = $derived(
+		doc.metadata.description ?? (isOverview ? site.docsDescription : site.description)
+	);
+	const breadcrumbs = $derived([
+		{ name: 'Home', path: '/' },
+		{ name: 'Documentation', path: '/docs' },
+		...(isOverview ? [] : [{ name: doc.metadata.title, path }])
+	]);
+	const schema = $derived(
+		docsSchema({
+			type: isOverview ? 'CollectionPage' : 'TechArticle',
+			title: doc.metadata.title,
+			description,
+			path,
+			section: doc.metadata.section,
+			updated: doc.metadata.updated,
+			breadcrumbs
+		})
+	);
 </script>
 
-<svelte:head>
-	<title>{doc.metadata.title} · modcrawl docs</title>
-	{#if doc.metadata.description}
-		<meta name="description" content={doc.metadata.description} />
-	{/if}
-</svelte:head>
+<Seo {title} {description} {path} {schema} />
 
 <article class="min-w-0">
 	<header class="mb-8 border-b border-white/[0.07] pb-6">

@@ -39,7 +39,7 @@ export default defineConfig({
 	resolve: {
 		alias: [
 			{
-				find: /^#app\/(components|widgets|logo|utils|backdrop|docs)(.*)/,
+				find: /^#app\/(components|widgets|logo|utils|backdrop|docs|analyzer|seo)(.*)/,
 				replacement: `${fileURLToPath(new URL('./src/lib/app', import.meta.url))}/$1$2`
 			},
 			{
@@ -86,7 +86,6 @@ export default defineConfig({
 			adapter: adapter({
 				pages: 'build',
 				assets: 'build',
-				fallback: '404.html',
 				precompress: false,
 				strict: true
 			}),

@@ -2,9 +2,11 @@ import type { Component } from 'svelte';
 
 /** Frontmatter metadata supported in /docs/*.md files. */
 export interface DocMetadata {
-	/** Title of the document. */
+	/** Title of the document, used for headings and navigation. */
 	title: string;
-	/** Short description/summary of the document. */
+	/** Search-facing title, when it should differ from the heading. */
+	seoTitle?: string;
+	/** Meta description shown in search results and under the heading. */
 	description?: string;
 	/** Topic badges (e.g. ['CLI', 'Minecraft', 'Fabric']). */
 	topics?: string[];
@@ -14,7 +16,7 @@ export interface DocMetadata {
 	icon?: string;
 	/** Minecraft loaders applicable (e.g. ['fabric', 'forge', 'neoforge', 'quilt']). */
 	loaders?: string[];
-	/** Date of last update (e.g. '2026-11-10'). */
+	/** Date and timezone, e.g. `2026-12-09 UTC-4`. */
 	updated?: string;
 }
 

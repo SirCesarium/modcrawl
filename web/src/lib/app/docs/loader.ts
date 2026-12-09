@@ -26,6 +26,7 @@ async function loadDocItem(path: string): Promise<DocItem> {
 		path,
 		metadata: {
 			title: metadata.title || slug,
+			seoTitle: metadata.seoTitle,
 			description: metadata.description,
 			topics: metadata.topics ?? [],
 			section: metadata.section,
