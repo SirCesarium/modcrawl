@@ -4,6 +4,10 @@
     "pages": ["home", "commands"]
   },
   {
+    "name": "Guides",
+    "pages": ["client-side-mods", "duplicate-mod-classes", "mixin-conflicts"]
+  },
+  {
     "name": "Analysis",
     "pages": [
       "metadata",
