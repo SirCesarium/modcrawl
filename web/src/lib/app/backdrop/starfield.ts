@@ -1,3 +1,7 @@
+export type Rgb = [number, number, number];
+
+export const DEFAULT_STARFIELD_ACCENT: Rgb = [179, 92, 255];
+
 interface Star {
 	x: number;
 	y: number;
@@ -7,12 +11,51 @@ interface Star {
 	alpha: number;
 	phase: number;
 	twinkle: number;
+	tone: 'accent' | 'tinted' | 'neutral';
 	fill: string;
 }
 
-const COLORS = ['179, 92, 255', '235, 219, 178', '200, 200, 210', '255, 255, 255'];
+const NEUTRAL_COLORS = ['235, 219, 178', '200, 200, 210', '255, 255, 255'];
 const MAX_PIXELS = 1_600_000;
 const TARGET_FPS = 24;
+
+let activeAccent: Rgb = [...DEFAULT_STARFIELD_ACCENT];
+const accentListeners = new Set<(rgb: Rgb) => void>();
+
+/**
+ * Updates the target accent color used by active starfields.
+ */
+export function setStarfieldAccent(rgb: Rgb): void {
+	activeAccent = [...rgb];
+
+	for (const listener of accentListeners) {
+		listener(activeAccent);
+	}
+}
+
+/**
+ * Subscribes to starfield accent color changes and immediately emits the current accent.
+ */
+export function subscribeStarfieldAccent(listener: (rgb: Rgb) => void): () => void {
+	accentListeners.add(listener);
+	listener([...activeAccent]);
+
+	return () => {
+		accentListeners.delete(listener);
+	};
+}
+
+function rgbString(rgb: Rgb): string {
+	return `rgb(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])})`;
+}
+
+function blendWithWhite(rgb: Rgb, ratio: number): string {
+	const r = rgb[0] * ratio + 255 * (1 - ratio);
+	const g = rgb[1] * ratio + 255 * (1 - ratio);
+	const b = rgb[2] * ratio + 255 * (1 - ratio);
+
+	return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
 
 /**
  * Starts the animated starfield on `canvas`.
@@ -32,6 +75,8 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 	let frame = 0;
 	let lastTime = 0;
 	let running = false;
+	const currentAccent: Rgb = [...activeAccent];
+	let targetAccent: Rgb = [...activeAccent];
 
 	const random = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -41,7 +86,10 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 		stars = Array.from({ length: count }, () => {
 			const roll = Math.random();
 			const size = roll > 0.9 ? 3 : roll > 0.65 ? 2 : 1;
-			const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+			const toneRoll = Math.random();
+			const tone: Star['tone'] =
+				toneRoll < 0.48 ? 'accent' : toneRoll < 0.78 ? 'tinted' : 'neutral';
+			const neutral = NEUTRAL_COLORS[Math.floor(Math.random() * NEUTRAL_COLORS.length)];
 
 			return {
 				x: Math.round(Math.random() * width),
@@ -52,7 +100,8 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 				alpha: random(0.4, 0.9),
 				phase: random(0, Math.PI * 2),
 				twinkle: random(0.004, 0.012),
-				fill: `rgb(${color})`
+				tone,
+				fill: `rgb(${neutral})`
 			};
 		});
 	};
@@ -64,13 +113,23 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 			entranceAlpha = Math.min(1, entranceAlpha + delta * 0.018);
 		}
 
+		const lerpFactor = delta === 0 ? 1 : 1 - Math.exp(-0.08 * delta);
+
+		currentAccent[0] += (targetAccent[0] - currentAccent[0]) * lerpFactor;
+		currentAccent[1] += (targetAccent[1] - currentAccent[1]) * lerpFactor;
+		currentAccent[2] += (targetAccent[2] - currentAccent[2]) * lerpFactor;
+
+		const accentFill = rgbString(currentAccent);
+		const tintedFill = blendWithWhite(currentAccent, 0.65);
+
 		context.clearRect(0, 0, width, height);
 
 		for (const star of stars) {
 			const alpha = star.alpha * (0.7 + 0.3 * Math.sin(star.phase)) * entranceAlpha;
 
 			context.globalAlpha = alpha;
-			context.fillStyle = star.fill;
+			context.fillStyle =
+				star.tone === 'accent' ? accentFill : star.tone === 'tinted' ? tintedFill : star.fill;
 			context.fillRect(Math.round(star.x), Math.round(star.y), star.size, star.size);
 
 			star.x += star.vx * delta;
@@ -145,6 +204,15 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 		syncMotion();
 	};
 
+	const onAccentChange = (rgb: Rgb) => {
+		targetAccent = [...rgb];
+
+		if (motion.matches) {
+			draw(0);
+		}
+	};
+
+	accentListeners.add(onAccentChange);
 	resize();
 	window.addEventListener('resize', resize);
 	window.addEventListener('visibilitychange', onVisibility);
@@ -154,6 +222,7 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 	return {
 		destroy: () => {
 			stop();
+			accentListeners.delete(onAccentChange);
 			window.removeEventListener('resize', resize);
 			window.removeEventListener('visibilitychange', onVisibility);
 			motion.removeEventListener('change', syncMotion);

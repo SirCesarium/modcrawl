@@ -1,6 +1,24 @@
 @import 'tailwindcss';
 @import './prism-modcrawl.css';
 
+@property --ambient-r {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 179;
+}
+
+@property --ambient-g {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 92;
+}
+
+@property --ambient-b {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 255;
+}
+
 /* Docs markdown lives outside web/, so Tailwind must scan it explicitly. */
 @source '../../../docs';
 
@@ -10,6 +28,8 @@
 	--font-sans: 'JetBrains Sans', 'Figtree', sans-serif;
 
 	--animate-code-line: code-line-in 600ms cubic-bezier(0.16, 1, 0.3, 1);
+	--animate-hero-rise: hero-rise 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+	--animate-typewriter-drop: typewriter-drop 260ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
 	--animate-fog: fog 24s ease-in-out infinite alternate;
 	--animate-scroll-chevron: scroll-chevron 1800ms ease-in-out infinite;
 	--animate-input-shake: input-shake 200ms ease-in-out;
@@ -86,6 +106,32 @@
 		}
 		36% {
 			opacity: 0.15;
+		}
+	}
+
+	@keyframes typewriter-drop {
+		0% {
+			opacity: 0;
+			transform: translateY(-0.38em) scale(0.92);
+		}
+		62% {
+			opacity: 1;
+			transform: translateY(0.06em) scale(1.03);
+		}
+		100% {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	}
+
+	@keyframes hero-rise {
+		0% {
+			opacity: 0;
+			transform: translateY(16px);
+		}
+		100% {
+			opacity: 1;
+			transform: translateY(0);
 		}
 	}
 }

@@ -34,7 +34,7 @@
 	});
 </script>
 
-<div class="relative isolate aspect-[0.54] h-24 sm:h-32 {className}" aria-hidden="true">
+<div class="relative isolate aspect-[0.54] h-28 sm:h-36 lg:h-44 {className}" aria-hidden="true">
 	<div class="absolute inset-y-0 left-1/2 aspect-square -translate-x-1/2">
 		<div bind:this={container} class="relative size-full">
 			<canvas

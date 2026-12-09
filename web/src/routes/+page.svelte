@@ -1,18 +1,26 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import AppBar from '#app/widgets/AppBar.svelte';
+	import DownloadsModal from '#app/widgets/DownloadsModal.svelte';
+	import HomeSections from '#app/widgets/HomeSections.svelte';
 	import Logo from '#app/widgets/Logo.svelte';
 	import ScrollHint from '#app/widgets/ScrollHint.svelte';
-	import Typography from '#app/components/Typography.svelte';
 	import Button from '#app/components/Button.svelte';
-	import FileInput from '#app/components/FileInput.svelte';
+	import Typewriter from '#app/components/Typewriter.svelte';
+	import Typography from '#app/components/Typography.svelte';
+	import Seo from '#app/seo/Seo.svelte';
+	import { homeSchema } from '#app/seo/schema.ts';
+	import { site } from '#app/seo/site.ts';
 
 	let heroBrand: HTMLDivElement;
 	let heroBrandVisible = $state(true);
-	let modFiles = $state<File[]>([]);
-	let modFolderFiles = $state<File[]>([]);
+	let downloadsOpen = $state(false);
+	let reducedMotion = $state(false);
 
 	onMount(() => {
+		reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 		const observer = new IntersectionObserver(
 			(entries) => {
 				const entry = entries[0];
@@ -28,11 +36,14 @@
 	});
 </script>
 
+<Seo title={site.title} description={site.description} path="/" schema={homeSchema()} />
+
 <AppBar showLogo={!heroBrandVisible} />
 
 <main class="pt-14 sm:pt-16">
 	<section
-		class="relative isolate flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center gap-8 px-5 pt-8 pb-24 sm:min-h-[calc(100svh-4rem)] sm:gap-10 sm:px-8 sm:pt-12 lg:flex-row lg:justify-between lg:gap-8 lg:px-12 lg:py-0 xl:px-24 2xl:px-40"
+		data-accent-section="hero"
+		class="relative isolate flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center gap-10 px-5 pt-8 pb-24 sm:min-h-[calc(100svh-4rem)] sm:gap-12 sm:px-8 sm:pt-12 lg:px-12 xl:px-24 2xl:px-40"
 	>
 		<div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
 			<div
@@ -46,52 +57,77 @@
 			></div>
 		</div>
 
-		<div class="flex w-full max-w-xl flex-col items-center gap-4 lg:w-auto">
+		<div
+			class="flex w-full max-w-2xl animate-hero-rise flex-col items-center gap-6 motion-reduce:animate-none sm:gap-8"
+		>
 			<div class="flex flex-col items-center gap-2 sm:flex-row sm:gap-4" bind:this={heroBrand}>
 				<Logo />
 				<Typography
 					variant="h1"
-					component="span"
+					component="h1"
 					pixel
 					uppercase
-					class="relative z-10 drop-shadow-[-5px_5px_5px_rgba(0,0,0,1)]"
+					class="relative z-10 text-5xl drop-shadow-[-5px_5px_5px_rgba(0,0,0,1)] sm:text-6xl md:text-7xl lg:text-8xl"
 				>
-					<span class="text-purple-300">mod</span>crawl
+					<span class="bg-linear-to-r from-purple-200 to-purple-400 bg-clip-text text-transparent"
+						>mod</span
+					>crawl<span class="sr-only">, a Minecraft mod and plugin JAR analyzer</span>
 				</Typography>
 			</div>
+
 			<Typography
 				variant="h5"
-				component="span"
+				component="p"
 				pixel
 				uppercase
-				class="max-w-xs text-center text-sm leading-5 sm:max-w-none sm:text-lg sm:leading-7 md:text-xl"
+				class="max-w-sm text-center text-base leading-7 sm:max-w-none sm:text-xl sm:leading-8 md:text-2xl md:leading-9"
 			>
-				Analyze Minecraft mods and plugins!
-			</Typography>
-		</div>
-		<div class="flex w-full max-w-lg flex-col gap-6">
-			<Typography variant="h5" component="h2" pixel uppercase class="text-base sm:text-lg">
-				Analyze your mods
-			</Typography>
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<FileInput
-					bind:files={modFiles}
-					accept=".jar"
-					label="Mods"
-					placeholder="Drop one or more .jar mods to analyze"
-					height="h-48"
+				<Typewriter
+					active
+					{reducedMotion}
+					speed={36}
+					cursorClass="bg-purple-300"
+					segments={[
+						{ text: 'Analyze ' },
+						{
+							text: 'Minecraft',
+							class: 'bg-linear-to-r from-purple-200 to-purple-400 bg-clip-text text-transparent'
+						},
+						{ text: ' mods and plugins!' }
+					]}
 				/>
-				<FileInput
-					bind:files={modFolderFiles}
-					folder
-					label="&quot;mods/&quot; Folder"
-					placeholder="Drop the mod folder to analyze"
-					height="h-48"
-				/>
-				<Button pixel variant="outline" class="mt-3 w-full sm:col-span-2">Analyze</Button>
+			</Typography>
+
+			<div
+				class="flex animate-hero-rise flex-wrap items-center justify-center gap-4 [animation-delay:180ms] motion-reduce:animate-none"
+			>
+				<Button
+					variant="outline"
+					size="lg"
+					pixel
+					uppercase
+					class="w-full max-w-xs sm:w-auto sm:min-w-44"
+					onclick={() => (downloadsOpen = true)}
+				>
+					Download CLI
+				</Button>
+				<Button
+					href={resolve('/docs')}
+					variant="ghost"
+					size="lg"
+					pixel
+					uppercase
+					class="w-full max-w-xs sm:w-auto sm:min-w-44"
+				>
+					Documentation
+				</Button>
 			</div>
 		</div>
 
 		<ScrollHint />
 	</section>
+
+	<HomeSections openDownloads={() => (downloadsOpen = true)} />
+
+	<DownloadsModal open={downloadsOpen} onclose={() => (downloadsOpen = false)} />
 </main>

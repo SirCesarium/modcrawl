@@ -35,7 +35,6 @@ import {
 	PORTAL_FADE_DELAY,
 	PORTAL_FRAME_MS,
 	PORTAL_ROWS,
-	POINTER_ZONE,
 	RAY_SPIN,
 	ROTATION_DAMP
 } from './config';
@@ -345,13 +344,6 @@ export const createPortalLogo = ({
 
 	const onPointerMove = (event: PointerEvent): void => {
 		if (coarsePointer || event.pointerType === 'touch') return;
-
-		if (event.clientX > window.innerWidth * POINTER_ZONE) {
-			pointer.yaw = 0;
-			pointer.pitch = 0;
-			startLoop();
-			return;
-		}
 
 		pointer.yaw = ((event.clientX / window.innerWidth) * 2 - 1) * MAX_YAW;
 		pointer.pitch = ((event.clientY / window.innerHeight) * 2 - 1) * MAX_PITCH;
