@@ -6,7 +6,7 @@
       "name": "web",
       "dependencies": {
         "@types/three": "^0.186.0",
-        "modcrawl": "^0.10.1",
+        "modcrawl": "^1.0.0-rc.2",
         "prismjs": "^1.30.0",
         "tailwind-merge": "^3.7.0",
         "three": "^0.186.1",
@@ -415,7 +415,7 @@
 
     "mlly": ["mlly@1.8.2", "", { "dependencies": { "acorn": "^8.16.0", "pathe": "^2.0.3", "pkg-types": "^1.3.1", "ufo": "^1.6.3" } }, "sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA=="],
 
-    "modcrawl": ["modcrawl@0.10.1", "", {}, "sha512-hCuaY2XNlcoQW3b5HG6zZ8BpwQMk3cyw5ubUO8D2jWsxYfa8uwGp37oYpu2m3MEhFUW9YqC+M91/zSrbVFijgw=="],
+    "modcrawl": ["modcrawl@1.0.0-rc.2", "", {}, "sha512-VzIKphla3n9fJee1qu+PONK37lR8LEFvLvm2o45kNam84zPLYpMW9Q3fwau7DHt9ix58fnDXZIwThRKnK3iRig=="],
 
     "mri": ["mri@1.2.0", "", {}, "sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA=="],
 
