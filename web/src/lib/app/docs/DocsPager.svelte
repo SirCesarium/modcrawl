@@ -27,14 +27,15 @@
 				variant="ghost"
 				color="neutral"
 				size="sm"
+				pixel
 				class="h-auto max-w-[45%] flex-col items-start gap-0.5 py-2 text-left"
 				aria-label={`Previous: ${previous.metadata.title}`}
 			>
 				<span class="text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
-					← Previous
+					&lt;- Previous
 				</span>
 				<span
-					class="block max-w-full truncate text-sm text-neutral-200 transition-colors group-hover:text-purple-300"
+					class="block max-w-full truncate text-sm text-neutral-100 transition-colors group-hover:text-white"
 				>
 					{previous.metadata.title}
 				</span>
@@ -49,14 +50,15 @@
 				variant="ghost"
 				color="neutral"
 				size="sm"
+				pixel
 				class="h-auto max-w-[45%] flex-col items-end gap-0.5 py-2 text-right"
 				aria-label={`Next: ${next.metadata.title}`}
 			>
 				<span class="text-[11px] font-medium tracking-[0.12em] text-neutral-500 uppercase">
-					Next →
+					Next ->
 				</span>
 				<span
-					class="block max-w-full truncate text-sm text-neutral-200 transition-colors group-hover:text-purple-300"
+					class="block max-w-full truncate text-sm text-neutral-100 transition-colors group-hover:text-white"
 				>
 					{next.metadata.title}
 				</span>
