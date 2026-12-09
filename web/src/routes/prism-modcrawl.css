@@ -69,6 +69,14 @@ pre[class*='language-'] {
 	color: #9dbdd4;
 }
 
+.token.cli {
+	color: #9dbdd4;
+}
+
+.token.option {
+	color: #d8c39c;
+}
+
 .token.deleted {
 	color: #d8a0a0;
 }

@@ -1,4 +1,5 @@
 import Prism from 'prismjs';
+import type { GrammarValue } from 'prismjs';
 import 'prismjs/components/prism-bash';
 import 'prismjs/components/prism-java';
 import 'prismjs/components/prism-javascript';
@@ -9,6 +10,12 @@ import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-rust';
 import 'prismjs/components/prism-toml';
 import 'prismjs/components/prism-typescript';
+
+const bash = Prism.languages.bash as Record<string, GrammarValue>;
+
+// Docs and the homepage show bare `modcrawl` transcripts, which the bash
+// grammar leaves uncolored because `modcrawl` is not one of its known commands.
+bash.cli = /\bmodcrawl\b/;
 
 /**
  * Highlights `code` with the Prism grammar for `language`.
