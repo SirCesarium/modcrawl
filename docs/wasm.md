@@ -1,11 +1,13 @@
 ---
 title: "WASM bindings"
-description: "Call modcrawl from JavaScript through wasm-bindgen."
+seoTitle: "modcrawl WASM and JavaScript bindings"
+description: "Call modcrawl from JavaScript or WebAssembly, pass a JAR as a Uint8Array and get plain text or JSON back from every export."
 topics:
   - "Library"
   - "WASM"
   - "JavaScript"
 section: "Library"
+updated: "2026-12-09 UTC-4"
 ---
 
 The crate can be compiled to WebAssembly with `wasm-bindgen` bindings. Every
@@ -45,20 +47,20 @@ else.
 
 ## Exports
 
-| Export | Signature | Returns |
-| --- | --- | --- |
-| `identify` | `(data: Uint8Array) => string` | Text label, such as `Fabric`. |
-| `identify_json` | `(data: Uint8Array) => string` | JSON id, such as `"fabric"`. |
-| `side` | `(data: Uint8Array) => string` | `client`, `server`, `both`, or `unknown`. |
-| `side_json` | `(data: Uint8Array) => string` | JSON string, such as `"client"`. |
-| `classify_json` | `(data: Uint8Array) => string` | JSON object with `type` and `side`. |
-| `metadata_json` | `(data: Uint8Array) => string` | JSON object. |
-| `deps_json` | `(data: Uint8Array, include_jij: boolean) => string` | JSON object. |
-| `classes_json` | `(data: Uint8Array) => string` | JSON array. |
-| `grep_json` | `(data: Uint8Array, pattern: string) => string` | JSON array. |
-| `mixins_json` | `(data: Uint8Array) => string` | JSON array. |
-| `mixin_overlaps_json` | `(names: string[], jars: Array<any>) => string` | JSON array. |
-| `dupes_json` | `(names: string[], jars: Array<any>, by_class: boolean) => string` | JSON array. |
+| Export                | Signature                                                          | Returns                                   |
+| --------------------- | ------------------------------------------------------------------ | ----------------------------------------- |
+| `identify`            | `(data: Uint8Array) => string`                                     | Text label, such as `Fabric`.             |
+| `identify_json`       | `(data: Uint8Array) => string`                                     | JSON id, such as `"fabric"`.              |
+| `side`                | `(data: Uint8Array) => string`                                     | `client`, `server`, `both`, or `unknown`. |
+| `side_json`           | `(data: Uint8Array) => string`                                     | JSON string, such as `"client"`.          |
+| `classify_json`       | `(data: Uint8Array) => string`                                     | JSON object with `type` and `side`.       |
+| `metadata_json`       | `(data: Uint8Array) => string`                                     | JSON object.                              |
+| `deps_json`           | `(data: Uint8Array, include_jij: boolean) => string`               | JSON object.                              |
+| `classes_json`        | `(data: Uint8Array) => string`                                     | JSON array.                               |
+| `grep_json`           | `(data: Uint8Array, pattern: string) => string`                    | JSON array.                               |
+| `mixins_json`         | `(data: Uint8Array) => string`                                     | JSON array.                               |
+| `mixin_overlaps_json` | `(names: string[], jars: Array<any>) => string`                    | JSON array.                               |
+| `dupes_json`          | `(names: string[], jars: Array<any>, by_class: boolean) => string` | JSON array.                               |
 
 `identify` and `side` are the only text exports. Prefer `identify_json` and
 `side_json` when the caller needs the stable machine value, or `classify_json`

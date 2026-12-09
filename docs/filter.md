@@ -1,12 +1,14 @@
 ---
 title: "Filter"
-description: "Select JARs by loader, side, identity, archive features, or dependency relationships; print their paths or run a command on each match."
+seoTitle: "Filter Minecraft mods by loader and side"
+description: "Select Minecraft mods and plugins by loader, side, id, author, archive features or dependency relations, then print paths or run a command per match."
 topics:
   - "CLI"
   - "Loaders"
   - "Sides"
   - "Dependencies"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `filter` selects JARs by what they are, what they ship, or how they relate to
@@ -35,13 +37,13 @@ With no predicate, every JAR is selected, like `find` without an expression.
 
 ### Loader, side, and identity
 
-| Option | Meaning |
-| --- | --- |
-| `--loader <LOADER>` | Keep JARs whose detected loader is `LOADER`. Repeatable. |
-| `--side <SIDE>` | Keep JARs classified as `SIDE`. Repeatable. |
-| `--id <ID>` | Keep JARs that declare `ID` as their own mod or plugin id. Repeatable. |
-| `--author <TEXT>` | Keep JARs with an author whose name contains `TEXT`, case-insensitively. Repeatable. |
-| `--entry <GLOB>` | Keep JARs with an outer archive entry matching `GLOB`. Repeatable. |
+| Option              | Meaning                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `--loader <LOADER>` | Keep JARs whose detected loader is `LOADER`. Repeatable.                             |
+| `--side <SIDE>`     | Keep JARs classified as `SIDE`. Repeatable.                                          |
+| `--id <ID>`         | Keep JARs that declare `ID` as their own mod or plugin id. Repeatable.               |
+| `--author <TEXT>`   | Keep JARs with an author whose name contains `TEXT`, case-insensitively. Repeatable. |
+| `--entry <GLOB>`    | Keep JARs with an outer archive entry matching `GLOB`. Repeatable.                   |
 
 The loader values are the same ids `loader --json` reports: `fabric`, `quilt`,
 `forge`, `forge_legacy`, `neoforge`, `bukkit`, `paper`, `bungee`, `velocity`,
@@ -59,30 +61,30 @@ contents.
 
 ### Archive features
 
-| Option | Selects JARs that |
-| --- | --- |
-| `--has-mixins` | ship a `*.mixins.json` configuration, including one inside an embedded JAR |
-| `--has-jij` | embed another JAR (alias: `--has-jar-in-jar`) |
-| `--has-datapack` | contain a `data/` payload |
-| `--has-resourcepack` | contain an `assets/` payload |
-| `--has-access-widener` | ship or declare an access widener |
-| `--has-services` | declare `META-INF/services` providers |
-| `--has-native` | ship a native library (`.so`, `.dll`, or `.dylib`) |
+| Option                 | Selects JARs that                                                          |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `--has-mixins`         | ship a `*.mixins.json` configuration, including one inside an embedded JAR |
+| `--has-jij`            | embed another JAR (alias: `--has-jar-in-jar`)                              |
+| `--has-datapack`       | contain a `data/` payload                                                  |
+| `--has-resourcepack`   | contain an `assets/` payload                                               |
+| `--has-access-widener` | ship or declare an access widener                                          |
+| `--has-services`       | declare `META-INF/services` providers                                      |
+| `--has-native`         | ship a native library (`.so`, `.dll`, or `.dylib`)                         |
 
 ### Dependencies and findings
 
-| Option | Meaning |
-| --- | --- |
-| `--depends-on <ID>` | Keep JARs that depend on `ID`. Repeatable. |
-| `--dependency-of <ID>` | Keep JARs that `ID` depends on. Repeatable. |
-| `--transitive` | Follow the chain instead of one hop. |
-| `--orphans-of <ID>` | Keep JARs that would be orphaned if `ID` were removed. Repeatable. |
-| `--include-target` | Include the orphan target itself. |
-| `--include-optional` | Count optional, recommended, and suggested dependencies as edges. |
-| `--missing-deps` | Keep JARs with required dependencies outside the scanned set. |
-| `--incompatible` | Keep both sides of a declared incompatibility. |
-| `--duplicate-id` | Keep JARs that declare an id shared with another JAR of the same loader. |
-| `--mixin-overlap` | Keep JARs that share a mixin target with another JAR. |
+| Option                 | Meaning                                                                  |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `--depends-on <ID>`    | Keep JARs that depend on `ID`. Repeatable.                               |
+| `--dependency-of <ID>` | Keep JARs that `ID` depends on. Repeatable.                              |
+| `--transitive`         | Follow the chain instead of one hop.                                     |
+| `--orphans-of <ID>`    | Keep JARs that would be orphaned if `ID` were removed. Repeatable.       |
+| `--include-target`     | Include the orphan target itself.                                        |
+| `--include-optional`   | Count optional, recommended, and suggested dependencies as edges.        |
+| `--missing-deps`       | Keep JARs with required dependencies outside the scanned set.            |
+| `--incompatible`       | Keep both sides of a declared incompatibility.                           |
+| `--duplicate-id`       | Keep JARs that declare an id shared with another JAR of the same loader. |
+| `--mixin-overlap`      | Keep JARs that share a mixin target with another JAR.                    |
 
 `--orphans-of` follows the cleanup direction: removing a mod makes the
 dependencies only it still used unused. `--include-target` adds the removed mod

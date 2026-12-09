@@ -1,15 +1,20 @@
 ---
 title: "Duplicates"
-description: "Classes that appear in more than one JAR."
+seoTitle: "Minecraft duplicate class finder"
+description: "Find duplicate classes across Minecraft mods and plugins to spot classpath collisions and JARs that ship the same class twice."
 topics:
   - "CLI"
   - "Class files"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `dupes` finds `.class` entries that appear in more than one JAR. It is meant for
 classpath conflicts: two mods shipping the same class, or a mod shipping a class
 that is already inside another mod's embedded JAR.
+
+It also looks inside nested JARs, which is where most accidental collisions
+come from.
 
 ## Usage
 
@@ -22,10 +27,10 @@ modcrawl dupes mods/ --json
 
 ## Options
 
-| Option | Meaning |
-| --- | --- |
+| Option           | Meaning                                            |
+| ---------------- | -------------------------------------------------- |
 | `-b, --by-class` | Group by class instead of by conflicting JAR pair. |
-| `-c, --count` | Print only the totals. |
+| `-c, --count`    | Print only the totals.                             |
 
 `dupes` also accepts `-j, --json` and the scanning options shared by every
 command, but unlike the other commands it cannot read a JAR archive from
@@ -85,10 +90,7 @@ The default JSON is an array of conflict pairs:
   {
     "file_a": "mods/foo.jar",
     "file_b": "mods/bar.jar",
-    "classes": [
-      "com/example/Shared.class",
-      "com/example/Util.class"
-    ]
+    "classes": ["com/example/Shared.class", "com/example/Util.class"]
   }
 ]
 ```
@@ -99,11 +101,7 @@ With `--by-class`, it is an array of classes and the JARs that contain them:
 [
   {
     "class_name": "com/example/Shared.class",
-    "files": [
-      "mods/foo.jar",
-      "mods/bar.jar",
-      "mods/baz.jar"
-    ]
+    "files": ["mods/foo.jar", "mods/bar.jar", "mods/baz.jar"]
   }
 ]
 ```
@@ -111,7 +109,7 @@ With `--by-class`, it is an array of classes and the JARs that contain them:
 With `--count`, it is a compact object:
 
 ```json
-{"total_duplicate_classes":2,"total_files_with_dupes":3}
+{ "total_duplicate_classes": 2, "total_files_with_dupes": 3 }
 ```
 
 `--count` wins when it is combined with `--by-class`.

@@ -1,14 +1,19 @@
 ---
 title: "Sides"
-description: "Where a mod or plugin runs: client, server, both, or unknown."
+seoTitle: "Check if a Minecraft mod is client or server"
+description: "Classify a Minecraft mod or plugin as client, server, both or unknown from its metadata, mixin configs and bytecode annotations."
 topics:
   - "CLI"
   - "Sides"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `side` classifies where a mod or plugin runs: `client`, `server`, `both`, or
 `unknown`.
+
+A mod that only declares its side in code is still classified, so the result
+does not depend on a well-formed manifest.
 
 ## Usage
 

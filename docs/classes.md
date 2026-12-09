@@ -1,15 +1,20 @@
 ---
 title: "Classes"
-description: "Every class file a JAR ships, its Java version, and its access flags."
+seoTitle: "Minecraft class file inspection"
+description: "List every class file inside a Minecraft mod or plugin JAR, including nested JARs, with its Java classfile version and class access flags."
 topics:
   - "CLI"
   - "Class files"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `classes` lists every `.class` entry in a JAR, including the classes inside
 embedded JARs, with the Java version the class targets and its class-level
 access flags.
+
+It is the quickest way to confirm which Java version a mod targets before
+mixing it into an older pack.
 
 ## Usage
 
@@ -21,8 +26,8 @@ modcrawl classes MyMod.jar --strict
 
 ## Options
 
-| Option | Meaning |
-| --- | --- |
+| Option     | Meaning                                                           |
+| ---------- | ----------------------------------------------------------------- |
 | `--strict` | Fail when any class file cannot be parsed instead of skipping it. |
 
 `classes` also accepts `-j, --json` and the scanning options shared by every

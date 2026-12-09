@@ -1,14 +1,18 @@
 ---
 title: "Loader"
-description: "Which loader or plugin platform owns a JAR."
+seoTitle: "Minecraft mod loader detection"
+description: "Detect whether a JAR is Fabric, Quilt, Forge, NeoForge, Paper, Spigot, Bukkit, Bungee or Velocity from its metadata files and nested archives."
 topics:
   - "CLI"
   - "Loaders"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `loader` reads the files that identify a mod or plugin and prints the platform
 that owns the JAR.
+
+Use it first when a JAR is not loading, or when a folder still mixes platforms.
 
 ## Usage
 
@@ -30,17 +34,17 @@ options shared by every command; see [`commands`](/docs/commands).
 The first matching file wins. The order matters when a JAR ships metadata for
 more than one platform.
 
-| Metadata file | JSON id | Text label |
-| --- | --- | --- |
-| `paper-plugin.yml` | `paper` | Paper |
-| `plugin.yml` | `bukkit` | Bukkit |
-| `META-INF/neoforge.mods.toml` | `neoforge` | NeoForge |
-| `META-INF/mods.toml` | `forge` | Forge |
-| `mcmod.info` | `forge_legacy` | Forge (legacy) |
-| `fabric.mod.json` | `fabric` | Fabric |
-| `quilt.mod.json` | `quilt` | Quilt |
-| `velocity-plugin.json` | `velocity` | Velocity |
-| `bungee.yml` | `bungee` | Bungee |
+| Metadata file                 | JSON id        | Text label     |
+| ----------------------------- | -------------- | -------------- |
+| `paper-plugin.yml`            | `paper`        | Paper          |
+| `plugin.yml`                  | `bukkit`       | Bukkit         |
+| `META-INF/neoforge.mods.toml` | `neoforge`     | NeoForge       |
+| `META-INF/mods.toml`          | `forge`        | Forge          |
+| `mcmod.info`                  | `forge_legacy` | Forge (legacy) |
+| `fabric.mod.json`             | `fabric`       | Fabric         |
+| `quilt.mod.json`              | `quilt`        | Quilt          |
+| `velocity-plugin.json`        | `velocity`     | Velocity       |
+| `bungee.yml`                  | `bungee`       | Bungee         |
 
 A `META-INF/mods.toml` that identifies NeoForge, through its loader or a
 NeoForge dependency, is reported as `neoforge` even though it uses the Forge

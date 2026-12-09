@@ -1,9 +1,11 @@
 ---
 title: "Overview"
+description: "Install modcrawl, learn what every command reports, and use the same engine from Rust, npm or WASM to inspect Minecraft mod and plugin JARs and get typed JSON."
 topics:
   - "Overview"
   - "Getting Started"
 section: "Getting Started"
+updated: "2026-12-09 UTC-4"
 ---
 
 <script>
@@ -71,7 +73,6 @@ For other architectures, like Linux ARM64, check
 ```bash
 cargo install modcrawl
 ```
-
 
 ## Explore the docs
 

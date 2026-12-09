@@ -1,15 +1,20 @@
 ---
 title: "Dependencies"
-description: "Which dependencies a mod or plugin declares, and which JARs it bundles."
+seoTitle: "Minecraft mod dependency analysis"
+description: "Read the dependencies a Minecraft mod or plugin declares, drop the ones bundled inside the JAR, and list embedded Jar-in-Jar archives."
 topics:
   - "CLI"
   - "Dependencies"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `dep` reads the dependencies declared by a mod or plugin, merges duplicates,
 filters out dependencies that the JAR already bundles, and optionally lists the
 embedded JARs themselves.
+
+Use it to spot missing requirements, duplicate declarations and dependencies
+already satisfied by a bundled JAR.
 
 ## Usage
 
@@ -21,8 +26,8 @@ modcrawl dep MyMod.jar --include-jar-in-jar
 
 ## Options
 
-| Option | Meaning |
-| --- | --- |
+| Option                          | Meaning                              |
+| ------------------------------- | ------------------------------------ |
 | `--include-jar-in-jar`, `--jij` | Include embedded JARs in the report. |
 
 `dep` also accepts `-j, --json` and the scanning options shared by every
@@ -45,15 +50,15 @@ constraint is recorded.
 
 The dependency kinds are:
 
-| Kind | Meaning |
-| --- | --- |
-| `required` | The dependency must be present at runtime. |
-| `optional` | The dependency may be present. |
-| `recommended` | The dependency is recommended to the user. |
-| `suggested` | The dependency is suggested but not expected. |
-| `load-before` | The dependency must load before this mod. |
-| `incompatible` | The dependency must not be present. |
-| `discouraged` | The dependency is discouraged but allowed. |
+| Kind           | Meaning                                       |
+| -------------- | --------------------------------------------- |
+| `required`     | The dependency must be present at runtime.    |
+| `optional`     | The dependency may be present.                |
+| `recommended`  | The dependency is recommended to the user.    |
+| `suggested`    | The dependency is suggested but not expected. |
+| `load-before`  | The dependency must load before this mod.     |
+| `incompatible` | The dependency must not be present.           |
+| `discouraged`  | The dependency is discouraged but allowed.    |
 
 When `--include-jar-in-jar` is set, embedded archives get their own table:
 

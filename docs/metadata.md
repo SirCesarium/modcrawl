@@ -1,14 +1,19 @@
 ---
 title: "Metadata"
-description: "What a mod or plugin says about itself."
+seoTitle: "Read Minecraft mod and plugin metadata"
+description: "Read the id, name, version, authors, license, environment, dependencies and links that a Minecraft mod or plugin declares about itself."
 topics:
   - "CLI"
   - "Metadata"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `metadata` prints what a mod or plugin declares about itself, such as its id or
 name, version, authors, license, side, and dependencies.
+
+A JAR that declares several mods prints one block per mod, so nothing is hidden
+behind the first entry.
 
 ## Usage
 
@@ -62,16 +67,16 @@ a different label. This table covers the fields most likely to differ; use it to
 find the same information in a block from a loader you do not usually read.
 `—` means the loader does not print that information as a field.
 
-| Information | Fabric | Quilt | Forge and NeoForge | Forge (legacy) | Plugins |
-| --- | --- | --- | --- | --- | --- |
-| ID | `ID` | `ID` | `Mod ID` | `Mod ID` | `Name` (Bukkit, Bungee, Paper), `ID` (Velocity) |
-| Name | — | `Name` | — | `Name` | `Name` |
-| Authors | `Authors` | `Contributors` | `Authors` | `Authors` | `Authors` |
-| Side | `Environment` | `Environment` | `Client side only` | — | — |
-| License | `License` | `License` | `License` | — | — |
-| Loader | — | — | `Loader` | — | — |
-| Loader version | — | — | `Loader Version` | — | — |
-| Entry point | — | — | — | — | `Main` |
+| Information    | Fabric        | Quilt          | Forge and NeoForge | Forge (legacy) | Plugins                                         |
+| -------------- | ------------- | -------------- | ------------------ | -------------- | ----------------------------------------------- |
+| ID             | `ID`          | `ID`           | `Mod ID`           | `Mod ID`       | `Name` (Bukkit, Bungee, Paper), `ID` (Velocity) |
+| Name           | —             | `Name`         | —                  | `Name`         | `Name`                                          |
+| Authors        | `Authors`     | `Contributors` | `Authors`          | `Authors`      | `Authors`                                       |
+| Side           | `Environment` | `Environment`  | `Client side only` | —              | —                                               |
+| License        | `License`     | `License`      | `License`          | —              | —                                               |
+| Loader         | —             | —              | `Loader`           | —              | —                                               |
+| Loader version | —             | —              | `Loader Version`   | —              | —                                               |
+| Entry point    | —             | —              | —                  | —              | `Main`                                          |
 
 Fabric, Forge, and NeoForge put the mod name on the first line of the block, not
 in a field. Bukkit, Bungee, and Paper have no separate id field; `Name` is both

@@ -1,10 +1,12 @@
 ---
 title: "Commands"
-description: "What each command reports, plus the inputs and options they all accept."
+seoTitle: "modcrawl command reference"
+description: "See what every modcrawl command reports, which inputs and options they share, how directory scanning works and what the exit codes mean."
 topics:
   - "CLI"
   - "Commands"
 section: "Getting Started"
+updated: "2026-12-09 UTC-4"
 ---
 
 Each command answers one kind of question about the JARs you give it. They all
@@ -13,17 +15,17 @@ support `--json`.
 
 ## Commands
 
-| Command | Aliases | Answers |
-| --- | --- | --- |
-| [`metadata`](/docs/metadata) | `meta`, `md` | What does the mod or plugin say about itself? |
-| [`loader`](/docs/loader) | `t`, `ty`, `type` | Which loader or plugin platform owns the JAR? |
-| [`dep`](/docs/dep) | `d`, `deps`, `dependencies` | Which dependencies are declared, and which JARs are bundled? |
-| [`side`](/docs/side) | `sd` | Is it `client`, `server`, `both`, or `unknown`? |
-| [`filter`](/docs/filter) | — | Which JARs match these loader, side, feature, or dependency predicates? |
-| [`classes`](/docs/classes) | `c`, `cls` | Which classes does it ship, and which Java version do they target? |
-| [`grep`](/docs/grep) | `g`, `search` | Which constant-pool entries contain this string? |
-| [`mixins`](/docs/mixins) | `m`, `mixin` | Which targets do its mixins touch, which overlap across JARs, and which inject into the same method? |
-| [`dupes`](/docs/dupes) | `dp`, `duplicate` | Which classes appear in more than one JAR? |
+| Command                      | Aliases                     | Answers                                                                                              |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`metadata`](/docs/metadata) | `meta`, `md`                | What does the mod or plugin say about itself?                                                        |
+| [`loader`](/docs/loader)     | `t`, `ty`, `type`           | Which loader or plugin platform owns the JAR?                                                        |
+| [`dep`](/docs/dep)           | `d`, `deps`, `dependencies` | Which dependencies are declared, and which JARs are bundled?                                         |
+| [`side`](/docs/side)         | `sd`                        | Is it `client`, `server`, `both`, or `unknown`?                                                      |
+| [`filter`](/docs/filter)     | —                           | Which JARs match these loader, side, feature, or dependency predicates?                              |
+| [`classes`](/docs/classes)   | `c`, `cls`                  | Which classes does it ship, and which Java version do they target?                                   |
+| [`grep`](/docs/grep)         | `g`, `search`               | Which constant-pool entries contain this string?                                                     |
+| [`mixins`](/docs/mixins)     | `m`, `mixin`                | Which targets do its mixins touch, which overlap across JARs, and which inject into the same method? |
+| [`dupes`](/docs/dupes)       | `dp`, `duplicate`           | Which classes appear in more than one JAR?                                                           |
 
 ## Inputs
 
@@ -62,17 +64,17 @@ go to standard error, so a piped JSON document stays clean.
 
 The shape depends on the command:
 
-| Command | One JAR | Several JARs |
-| --- | --- | --- |
-| `metadata` | object | array |
-| `dep` | object | array |
-| `loader` | object for a named file, array otherwise | array |
-| `side` | array | array |
-| `filter` | array | array |
-| `classes` | array | array |
-| `grep` | array | array |
-| `mixins` | array | array |
-| `dupes` | depends on the flags | depends on the flags |
+| Command    | One JAR                                  | Several JARs         |
+| ---------- | ---------------------------------------- | -------------------- |
+| `metadata` | object                                   | array                |
+| `dep`      | object                                   | array                |
+| `loader`   | object for a named file, array otherwise | array                |
+| `side`     | array                                    | array                |
+| `filter`   | array                                    | array                |
+| `classes`  | array                                    | array                |
+| `grep`     | array                                    | array                |
+| `mixins`   | array                                    | array                |
+| `dupes`    | depends on the flags                     | depends on the flags |
 
 `classes`, `grep`, and `mixins` merge results from every input into one array,
 and an entry does not record which JAR it came from. Classes inside embedded
@@ -120,11 +122,11 @@ first embedded JAR that carries some, so the report describes the inner mod.
 
 ## Exit status
 
-| Status | Meaning |
-| --- | --- |
-| `0` | Every input was processed. |
-| `1` | One or more inputs failed, or `--strict` found a class file it could not parse. |
-| `2` | The invocation itself was invalid: no input, a terminal on standard input, an oversized stream, or `dupes`/`filter` given a JAR archive on standard input. |
+| Status | Meaning                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`    | Every input was processed.                                                                                                                                 |
+| `1`    | One or more inputs failed, or `--strict` found a class file it could not parse.                                                                            |
+| `2`    | The invocation itself was invalid: no input, a terminal on standard input, an oversized stream, or `dupes`/`filter` given a JAR archive on standard input. |
 
 A broken pipe, such as `modcrawl metadata mods/ | head`, is not an error.
 

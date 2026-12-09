@@ -1,15 +1,20 @@
 ---
 title: "Mixins"
-description: "Which classes a JAR mixes into, and which targets overlap across JARs."
+seoTitle: "Minecraft mixin target inspection"
+description: "List the classes a Minecraft mod mixes into, find targets shared by several JARs and locate method-level injectors that land on the same target."
 topics:
   - "CLI"
   - "Mixins"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `mixins` reads class-level `@Mixin` annotations and prints the classes they
 target. With several JARs it can group targets that more than one JAR mixes
 into, or find method-level injectors that land on the same target method.
+
+Use it to catch two mods that patch the same method before the game crashes on
+startup.
 
 ## Usage
 
@@ -23,13 +28,13 @@ modcrawl mixins mods/ --conflicts --json
 
 ## Options
 
-| Option | Meaning |
-| --- | --- |
-| `-o, --overlaps` | Report targets mixed into by more than one JAR. |
-| `--pairs` | Group `--overlaps` output by JAR pair instead of by target. |
-| `--conflicts` | Report injectors from different JARs that target the same method. |
-| `-q, --quiet` | Print mixin class names, target names, JAR pairs, or conflicting methods. |
-| `--strict` | Fail when any class file cannot be parsed instead of skipping it. |
+| Option           | Meaning                                                                   |
+| ---------------- | ------------------------------------------------------------------------- |
+| `-o, --overlaps` | Report targets mixed into by more than one JAR.                           |
+| `--pairs`        | Group `--overlaps` output by JAR pair instead of by target.               |
+| `--conflicts`    | Report injectors from different JARs that target the same method.         |
+| `-q, --quiet`    | Print mixin class names, target names, JAR pairs, or conflicting methods. |
+| `--strict`       | Fail when any class file cannot be parsed instead of skipping it.         |
 
 `mixins` also accepts `-j, --json` and the scanning options shared by every
 command; see [`commands`](/docs/commands).

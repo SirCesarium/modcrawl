@@ -1,15 +1,20 @@
 ---
 title: "Grep"
-description: "Find classes, methods, fields, and strings in the constant pool."
+seoTitle: "Search Minecraft mod classes and strings"
+description: "Search class, method, field and string references in the constant pool of Minecraft mod and plugin JARs, including classes inside nested JARs."
 topics:
   - "CLI"
   - "Class files"
 section: "Analysis"
+updated: "2026-12-09 UTC-4"
 ---
 
 `grep` searches the constant pool of every `.class` file in a JAR for a
 substring. It finds references to classes, methods, fields, and arbitrary UTF-8
 strings, including the classes inside embedded JARs.
+
+Use it to trace an obfuscated class or method from a crash log back to the JAR
+and mod that references it.
 
 ## Usage
 
@@ -23,11 +28,11 @@ The pattern is required and comes before the paths.
 
 ## Options
 
-| Option | Meaning |
-| --- | --- |
-| `-q, --quiet` | Print only the class file names that contain a match. |
-| `--limit <N>` | Show at most `N` matches per JAR in text; JSON ignores it. |
-| `--strict` | Fail when any class file cannot be parsed instead of skipping it. |
+| Option        | Meaning                                                           |
+| ------------- | ----------------------------------------------------------------- |
+| `-q, --quiet` | Print only the class file names that contain a match.             |
+| `--limit <N>` | Show at most `N` matches per JAR in text; JSON ignores it.        |
+| `--strict`    | Fail when any class file cannot be parsed instead of skipping it. |
 
 `grep` also accepts `-j, --json` and the scanning options shared by every
 command; see [`commands`](/docs/commands).

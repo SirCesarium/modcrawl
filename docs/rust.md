@@ -1,10 +1,12 @@
 ---
 title: "Rust library"
-description: "Run modcrawl's analysis from a Rust crate."
+seoTitle: "Minecraft mod analysis from Rust"
+description: "Use the modcrawl Rust crate to detect loaders, read metadata, resolve dependencies, classify sides and inspect class files from your own code."
 topics:
   - "Library"
   - "Rust"
 section: "Library"
+updated: "2026-12-09 UTC-4"
 ---
 
 The `modcrawl` crate exposes the same analysis as the CLI: loader detection,
@@ -29,11 +31,11 @@ modcrawl = { version = "1.0.0-rc.2", default-features = false, features = ["clas
 Disabling default features also removes `classfile`; add it back when you need
 the class-file APIs.
 
-| Feature | Default | Enables |
-| --- | --- | --- |
-| `cli` | yes | The command-line entry point, the `modcrawl` binary, and miette diagnostics. |
-| `classfile` | yes | Class listings, constant-pool search, mixins, and duplicates. |
-| `wasm` | no | The `wasm-bindgen` exports, on `wasm32` only. |
+| Feature     | Default | Enables                                                                      |
+| ----------- | ------- | ---------------------------------------------------------------------------- |
+| `cli`       | yes     | The command-line entry point, the `modcrawl` binary, and miette diagnostics. |
+| `classfile` | yes     | Class listings, constant-pool search, mixins, and duplicates.                |
+| `wasm`      | no      | The `wasm-bindgen` exports, on `wasm32` only.                                |
 
 ## Minimum supported Rust version
 
@@ -95,23 +97,23 @@ reader APIs require `Read`.
 
 ### Detection
 
-| Function | Returns |
-| --- | --- |
-| `identify(path: &Path)` | `Result<ModType>` |
+| Function                                   | Returns           |
+| ------------------------------------------ | ----------------- |
+| `identify(path: &Path)`                    | `Result<ModType>` |
 | `identify_reader<R: Read>(reader: &mut R)` | `Result<ModType>` |
 
 ### Metadata
 
-| Function | Returns |
-| --- | --- |
-| `read_metadata(path: &Path)` | `Result<ModMetadata>` |
+| Function                                        | Returns               |
+| ----------------------------------------------- | --------------------- |
+| `read_metadata(path: &Path)`                    | `Result<ModMetadata>` |
 | `read_metadata_reader<R: Read>(reader: &mut R)` | `Result<ModMetadata>` |
 
 ### Dependencies
 
-| Function | Returns |
-| --- | --- |
-| `analyze(path: &Path, include_jij: bool)` | `Result<DepReport>` |
+| Function                                                     | Returns             |
+| ------------------------------------------------------------ | ------------------- |
+| `analyze(path: &Path, include_jij: bool)`                    | `Result<DepReport>` |
 | `analyze_reader<R: Read>(reader: &mut R, include_jij: bool)` | `Result<DepReport>` |
 
 `include_jij` only controls whether the `jar_in_jar` list is included. Embedded
@@ -127,13 +129,13 @@ loaders declare one; Forge and legacy Forge can declare several.
 See the [dependency graph guide](/docs/graph) for the node model and query
 semantics.
 
-| Function | Returns |
-| --- | --- |
-| `GraphBuilder::new()` | An empty builder. |
-| `builder.add_path(path: &Path)` | `Result<()>` for one JAR on disk. |
-| `builder.add_buffer(label: &str, bytes: &[u8])` | `Result<()>` for an in-memory JAR. |
-| `builder.include_entries(bool)` | Keep outer entry names on each node. |
-| `builder.build()` | `DependencyGraph`. |
+| Function                                        | Returns                              |
+| ----------------------------------------------- | ------------------------------------ |
+| `GraphBuilder::new()`                           | An empty builder.                    |
+| `builder.add_path(path: &Path)`                 | `Result<()>` for one JAR on disk.    |
+| `builder.add_buffer(label: &str, bytes: &[u8])` | `Result<()>` for an in-memory JAR.   |
+| `builder.include_entries(bool)`                 | Keep outer entry names on each node. |
+| `builder.build()`                               | `DependencyGraph`.                   |
 
 The graph exposes `nodes`, `providers`, `declarers`, `dependencies_of`,
 `dependents_of`, `transitive_dependencies_of`, `transitive_dependents_of`,
@@ -142,13 +144,13 @@ The graph exposes `nodes`, `providers`, `declarers`, `dependencies_of`,
 
 ### Sides
 
-| Function | Returns |
-| --- | --- |
-| `side(path: &Path)` | `Result<Side>` |
-| `side_reader<R: Read + Seek>(reader: &mut R)` | `Result<Side>` |
-| `side_report(path: &Path)` | `Result<SideReport>` |
+| Function                                             | Returns              |
+| ---------------------------------------------------- | -------------------- |
+| `side(path: &Path)`                                  | `Result<Side>`       |
+| `side_reader<R: Read + Seek>(reader: &mut R)`        | `Result<Side>`       |
+| `side_report(path: &Path)`                           | `Result<SideReport>` |
 | `side_report_reader<R: Read + Seek>(reader: &mut R)` | `Result<SideReport>` |
-| `classify(metadata: &ModMetadata)` | `Side` |
+| `classify(metadata: &ModMetadata)`                   | `Side`               |
 
 `classify` only reads the metadata. `side` and `side_report` also inspect mixin
 configs and, with `classfile`, bytecode annotations. `SideReport` keeps the
@@ -158,22 +160,22 @@ detected `mod_type` for Rust callers; the JSON form carries only the side.
 
 Requires the `classfile` feature.
 
-| Function | Returns |
-| --- | --- |
-| `list_classes(path: &Path)` | `Result<Vec<ClassEntry>>` |
-| `list_classes_reader<R: Read>(reader: &mut R)` | `Result<Vec<ClassEntry>>` |
-| `scan_classes(path: &Path)` | `Result<ClassScan<ClassEntry>>` |
-| `scan_classes_reader<R: Read>(reader: &mut R)` | `Result<ClassScan<ClassEntry>>` |
-| `grep(path: &Path, pattern: &str)` | `Result<Vec<GrepMatch>>` |
-| `grep_reader<R: Read>(reader: &mut R, pattern: &str)` | `Result<Vec<GrepMatch>>` |
-| `scan_grep(path: &Path, pattern: &str)` | `Result<ClassScan<GrepMatch>>` |
-| `scan_grep_reader<R: Read>(reader: &mut R, pattern: &str)` | `Result<ClassScan<GrepMatch>>` |
-| `mixins(path: &Path)` | `Result<Vec<MixinEntry>>` |
-| `mixins_reader<R: Read>(reader: &mut R)` | `Result<Vec<MixinEntry>>` |
-| `scan_mixins(path: &Path)` | `Result<ClassScan<MixinEntry>>` |
-| `scan_mixins_reader<R: Read>(reader: &mut R)` | `Result<ClassScan<MixinEntry>>` |
-| `scan_mixin_injections(path: &Path)` | `Result<ClassScan<MixinInjection>>` |
-| `scan_mixin_injections_reader<R: Read>(reader: &mut R)` | `Result<ClassScan<MixinInjection>>` |
+| Function                                                   | Returns                             |
+| ---------------------------------------------------------- | ----------------------------------- |
+| `list_classes(path: &Path)`                                | `Result<Vec<ClassEntry>>`           |
+| `list_classes_reader<R: Read>(reader: &mut R)`             | `Result<Vec<ClassEntry>>`           |
+| `scan_classes(path: &Path)`                                | `Result<ClassScan<ClassEntry>>`     |
+| `scan_classes_reader<R: Read>(reader: &mut R)`             | `Result<ClassScan<ClassEntry>>`     |
+| `grep(path: &Path, pattern: &str)`                         | `Result<Vec<GrepMatch>>`            |
+| `grep_reader<R: Read>(reader: &mut R, pattern: &str)`      | `Result<Vec<GrepMatch>>`            |
+| `scan_grep(path: &Path, pattern: &str)`                    | `Result<ClassScan<GrepMatch>>`      |
+| `scan_grep_reader<R: Read>(reader: &mut R, pattern: &str)` | `Result<ClassScan<GrepMatch>>`      |
+| `mixins(path: &Path)`                                      | `Result<Vec<MixinEntry>>`           |
+| `mixins_reader<R: Read>(reader: &mut R)`                   | `Result<Vec<MixinEntry>>`           |
+| `scan_mixins(path: &Path)`                                 | `Result<ClassScan<MixinEntry>>`     |
+| `scan_mixins_reader<R: Read>(reader: &mut R)`              | `Result<ClassScan<MixinEntry>>`     |
+| `scan_mixin_injections(path: &Path)`                       | `Result<ClassScan<MixinInjection>>` |
+| `scan_mixin_injections_reader<R: Read>(reader: &mut R)`    | `Result<ClassScan<MixinInjection>>` |
 
 The `list_*`, `grep`, and `mixins` functions return only the entries that
 parsed. The `scan_*` functions also return a `skipped` list with the class files
@@ -183,18 +185,18 @@ that could not be parsed and the reason.
 
 Requires the `classfile` feature.
 
-| Function | Returns |
-| --- | --- |
-| `find_duplicates(paths: &[&Path])` | `Result<Vec<DupEntry>>` |
-| `find_duplicates_buffers(jars: &[(&str, &[u8])])` | `Result<Vec<DupEntry>>` |
-| `group_conflicts(entries: &[DupEntry])` | `Vec<ConflictEntry>` |
-| `find_mixin_overlaps(paths: &[&Path])` | `Result<Vec<MixinOverlap>>` |
-| `find_mixin_overlaps_buffers(jars: &[(&str, &[u8])])` | `Result<Vec<MixinOverlap>>` |
-| `group_mixin_overlaps(entries: &[(String, MixinEntry)])` | `Vec<MixinOverlap>` |
-| `group_mixin_pairs(overlaps: &[MixinOverlap])` | `Vec<MixinPairOverlap>` |
-| `find_mixin_conflicts(paths: &[&Path])` | `Result<Vec<MixinConflict>>` |
-| `find_mixin_conflicts_buffers(jars: &[(&str, &[u8])])` | `Result<Vec<MixinConflict>>` |
-| `group_mixin_conflicts(entries: &[(String, MixinInjection)])` | `Vec<MixinConflict>` |
+| Function                                                      | Returns                      |
+| ------------------------------------------------------------- | ---------------------------- |
+| `find_duplicates(paths: &[&Path])`                            | `Result<Vec<DupEntry>>`      |
+| `find_duplicates_buffers(jars: &[(&str, &[u8])])`             | `Result<Vec<DupEntry>>`      |
+| `group_conflicts(entries: &[DupEntry])`                       | `Vec<ConflictEntry>`         |
+| `find_mixin_overlaps(paths: &[&Path])`                        | `Result<Vec<MixinOverlap>>`  |
+| `find_mixin_overlaps_buffers(jars: &[(&str, &[u8])])`         | `Result<Vec<MixinOverlap>>`  |
+| `group_mixin_overlaps(entries: &[(String, MixinEntry)])`      | `Vec<MixinOverlap>`          |
+| `group_mixin_pairs(overlaps: &[MixinOverlap])`                | `Vec<MixinPairOverlap>`      |
+| `find_mixin_conflicts(paths: &[&Path])`                       | `Result<Vec<MixinConflict>>` |
+| `find_mixin_conflicts_buffers(jars: &[(&str, &[u8])])`        | `Result<Vec<MixinConflict>>` |
+| `group_mixin_conflicts(entries: &[(String, MixinInjection)])` | `Vec<MixinConflict>`         |
 
 ```rust
 use std::path::Path;
@@ -218,39 +220,39 @@ pass become the `jar` or `files` values in the report.
 Every result type implements `serde`'s `Serialize`, but not `Deserialize`. The
 JSON shapes match the CLI's `--json` output.
 
-| Type | Meaning | Serialized as |
-| --- | --- | --- |
-| `ModType` | Loader or plugin platform. | Its stable id, such as `"fabric"`. |
-| `ForgeModFormat` | `ModsToml` or `McmodInfo`. | `"mods.toml"` or `"mcmod.info"`. |
-| `PluginType` | Bukkit, Paper, Bungee, or Velocity. | Its display label. |
-| `Side` | `Client`, `Server`, `Both`, or `Unknown`. | Lowercase, such as `"client"`. |
-| `SideReport` | `mod_type` and `side`. | `side` only. |
-| `ModMetadata` | Parsed metadata for one loader. | A flat object with a `"type"` key. |
-| `ModEntry` | One mod or plugin identity. | `id`, `version`, `name`, `authors`, `provides`. |
-| `DepKind` | Dependency semantics. | The Rust variant name, such as `"Required"`. |
-| `VersionRange` | Structured version bounds. | `min`, `max`, `min_inclusive`, `max_inclusive`, `raw`. |
-| `DepEntry` | One declared dependency. | `name`, `kind`, `version_range`. |
-| `JarInJar` | One embedded JAR. | `path`. |
-| `DepReport` | Dependencies and embedded JARs. | `dependencies`, `jar_in_jar`. |
-| `ClassEntry` | One `.class` entry. | `name`, `java_version`, `access_flags`. |
-| `ClassScan<T>` | Parsed entries and skipped files. | `items`, `skipped`. |
-| `SkippedClass` | One class file that could not be parsed. | `name`, `reason`. |
-| `GrepMatch` | One constant-pool match. | `class_file`, `pool_tag`, `value`. |
-| `MixinEntry` | One `@Mixin` target. | `mixin_class`, `target`. |
-| `MixinOverlap` | A target shared by several JARs. | `target`, `mixins`. |
-| `OverlapEntry` | One contributor to an overlap. | `jar`, `mixin_class`. |
-| `MixinPairOverlap` | A JAR pair and the targets it shares. | `jar_a`, `jar_b`, `shared_targets`. |
-| `MixinInjection` | One method-level injector. | `mixin_class`, `target`, `annotation`, `method`, `at`. |
-| `MixinConflict` | A target method touched by several JARs. | `target`, `method`, `injections`. |
-| `ConflictInjection` | One contributor to a conflict. | `jar`, `mixin_class`, `annotation`, `at`. |
-| `ModNode` | One JAR in the dependency graph. | `file`, `loader`, `side`, `mods`, `dependencies`, `features`, `entries`. |
-| `JarFeatures` | Archive-level features. | One boolean per feature. |
-| `GraphReport` | A graph snapshot and its findings. | `nodes`, `missing_dependencies`, `duplicate_ids`, `incompatibilities`. |
-| `MissingDep` | A required dependency absent from the graph. | `file`, `id`, `version_range`. |
-| `DuplicateId` | An id declared by several JARs. | `id`, `loader`, `files`. |
-| `IncompatiblePair` | A declared incompatibility that is present. | `file`, `target`, `id`. |
-| `DupEntry` | A class found in several JARs. | `class_name`, `files`. |
-| `ConflictEntry` | A pair of JARs and their shared classes. | `file_a`, `file_b`, `classes`. |
+| Type                | Meaning                                      | Serialized as                                                            |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| `ModType`           | Loader or plugin platform.                   | Its stable id, such as `"fabric"`.                                       |
+| `ForgeModFormat`    | `ModsToml` or `McmodInfo`.                   | `"mods.toml"` or `"mcmod.info"`.                                         |
+| `PluginType`        | Bukkit, Paper, Bungee, or Velocity.          | Its display label.                                                       |
+| `Side`              | `Client`, `Server`, `Both`, or `Unknown`.    | Lowercase, such as `"client"`.                                           |
+| `SideReport`        | `mod_type` and `side`.                       | `side` only.                                                             |
+| `ModMetadata`       | Parsed metadata for one loader.              | A flat object with a `"type"` key.                                       |
+| `ModEntry`          | One mod or plugin identity.                  | `id`, `version`, `name`, `authors`, `provides`.                          |
+| `DepKind`           | Dependency semantics.                        | The Rust variant name, such as `"Required"`.                             |
+| `VersionRange`      | Structured version bounds.                   | `min`, `max`, `min_inclusive`, `max_inclusive`, `raw`.                   |
+| `DepEntry`          | One declared dependency.                     | `name`, `kind`, `version_range`.                                         |
+| `JarInJar`          | One embedded JAR.                            | `path`.                                                                  |
+| `DepReport`         | Dependencies and embedded JARs.              | `dependencies`, `jar_in_jar`.                                            |
+| `ClassEntry`        | One `.class` entry.                          | `name`, `java_version`, `access_flags`.                                  |
+| `ClassScan<T>`      | Parsed entries and skipped files.            | `items`, `skipped`.                                                      |
+| `SkippedClass`      | One class file that could not be parsed.     | `name`, `reason`.                                                        |
+| `GrepMatch`         | One constant-pool match.                     | `class_file`, `pool_tag`, `value`.                                       |
+| `MixinEntry`        | One `@Mixin` target.                         | `mixin_class`, `target`.                                                 |
+| `MixinOverlap`      | A target shared by several JARs.             | `target`, `mixins`.                                                      |
+| `OverlapEntry`      | One contributor to an overlap.               | `jar`, `mixin_class`.                                                    |
+| `MixinPairOverlap`  | A JAR pair and the targets it shares.        | `jar_a`, `jar_b`, `shared_targets`.                                      |
+| `MixinInjection`    | One method-level injector.                   | `mixin_class`, `target`, `annotation`, `method`, `at`.                   |
+| `MixinConflict`     | A target method touched by several JARs.     | `target`, `method`, `injections`.                                        |
+| `ConflictInjection` | One contributor to a conflict.               | `jar`, `mixin_class`, `annotation`, `at`.                                |
+| `ModNode`           | One JAR in the dependency graph.             | `file`, `loader`, `side`, `mods`, `dependencies`, `features`, `entries`. |
+| `JarFeatures`       | Archive-level features.                      | One boolean per feature.                                                 |
+| `GraphReport`       | A graph snapshot and its findings.           | `nodes`, `missing_dependencies`, `duplicate_ids`, `incompatibilities`.   |
+| `MissingDep`        | A required dependency absent from the graph. | `file`, `id`, `version_range`.                                           |
+| `DuplicateId`       | An id declared by several JARs.              | `id`, `loader`, `files`.                                                 |
+| `IncompatiblePair`  | A declared incompatibility that is present.  | `file`, `target`, `id`.                                                  |
+| `DupEntry`          | A class found in several JARs.               | `class_name`, `files`.                                                   |
+| `ConflictEntry`     | A pair of JARs and their shared classes.     | `file_a`, `file_b`, `classes`.                                           |
 
 Public enums and report structs are `#[non_exhaustive]`: match them with a
 wildcard arm, and build the ones you need with their constructors
@@ -275,18 +277,18 @@ The `Error` type is `#[non_exhaustive]` and implements the standard library's
 `Error` trait. With the `cli` feature it also implements `miette`'s
 `Diagnostic` trait.
 
-| Variant | Meaning |
-| --- | --- |
-| `Io` | An I/O operation failed. |
-| `Archive` | The ZIP/JAR archive could not be read. Carries the path-aware message and the underlying source. |
-| `Json` | JSON metadata could not be parsed. |
-| `Toml` | TOML metadata could not be parsed. |
-| `Yaml` | YAML metadata could not be parsed. |
-| `UnsupportedMetadata` | No supported metadata was found. |
-| `Usage` | An input violated a limit or an invocation rule. |
-| `Failed` | One or more inputs failed. Used by the CLI. |
-| `ClassFile` | A class file could not be read or interpreted. |
-| `Parse` | A class-file structure could not be parsed. |
+| Variant               | Meaning                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `Io`                  | An I/O operation failed.                                                                         |
+| `Archive`             | The ZIP/JAR archive could not be read. Carries the path-aware message and the underlying source. |
+| `Json`                | JSON metadata could not be parsed.                                                               |
+| `Toml`                | TOML metadata could not be parsed.                                                               |
+| `Yaml`                | YAML metadata could not be parsed.                                                               |
+| `UnsupportedMetadata` | No supported metadata was found.                                                                 |
+| `Usage`               | An input violated a limit or an invocation rule.                                                 |
+| `Failed`              | One or more inputs failed. Used by the CLI.                                                      |
+| `ClassFile`           | A class file could not be read or interpreted.                                                   |
+| `Parse`               | A class-file structure could not be parsed.                                                      |
 
 The last two require the `classfile` feature.
 

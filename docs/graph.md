@@ -1,16 +1,21 @@
 ---
 title: "Dependency graph"
-description: "Resolve mod identities and dependencies across a set of JARs."
+seoTitle: "Minecraft mod dependency graph"
+description: "Resolve Minecraft mod ids and dependencies across a folder, then query dependents, orphans, missing dependencies and version conflicts."
 topics:
   - "Library"
   - "Rust"
   - "Dependencies"
 section: "Library"
+updated: "2026-12-09 UTC-4"
 ---
 
 `DependencyGraph` answers questions that need more than one JAR: which archive
 provides an id, what a mod depends on, what would become unused if a mod were
 removed, and which declared constraints are violated by the folder as a whole.
+
+Use it when a single JAR is not enough and the answer depends on the whole
+folder.
 
 The CLI builds the same graph for [`filter`](/docs/filter). The graph is a
 library API, not a separate command.
@@ -51,15 +56,15 @@ A node is a JAR, not a mod id. Forge's `[[mods]]` table and legacy Forge's
 `mcmod.info` list can declare several mods in one archive, and the loader shares
 the archive's dependencies. `ModNode` keeps them together:
 
-| Field | Meaning |
-| --- | --- |
-| `file` | Path or label of the JAR. |
-| `loader` | Detected loader or plugin platform. |
-| `side` | Classified side. |
-| `mods` | Every `ModEntry` the JAR declares. |
-| `dependencies` | Declared `DepEntry` values, after deduplication. |
-| `features` | Archive features detected without parsing class files. |
-| `entries` | Outer entry names, when requested. |
+| Field          | Meaning                                                |
+| -------------- | ------------------------------------------------------ |
+| `file`         | Path or label of the JAR.                              |
+| `loader`       | Detected loader or plugin platform.                    |
+| `side`         | Classified side.                                       |
+| `mods`         | Every `ModEntry` the JAR declares.                     |
+| `dependencies` | Declared `DepEntry` values, after deduplication.       |
+| `features`     | Archive features detected without parsing class files. |
+| `entries`      | Outer entry names, when requested.                     |
 
 `ModEntry` holds `id`, `version`, `name`, `authors`, and `provides`. Fabric's
 `provides` aliases are registered as providers, so a dependency on an alias
@@ -73,19 +78,19 @@ same list for one archive.
 
 All indices returned by the queries refer to `graph.nodes()`.
 
-| Query | Returns |
-| --- | --- |
-| `providers(id)` | Nodes that declare `id` or provide it as an alias. |
-| `declarers(id)` | Nodes that declare `id` as their own id, ignoring aliases. |
-| `dependencies_of(id, optional)` | Nodes the providers of `id` depend on. |
-| `dependents_of(id, optional)` | Nodes that declare a dependency on `id`. |
-| `transitive_dependencies_of(id, optional)` | The dependency closure of the providers of `id`. |
-| `transitive_dependents_of(id, optional)` | Every node that depends on `id`, directly or indirectly. |
-| `orphans_if_removed(id, optional)` | Nodes that lose every remaining required dependent when `id` is removed. |
-| `missing_dependencies()` | Required dependencies that no node provides. |
-| `duplicate_ids()` | Ids declared by more than one JAR of the same loader. |
-| `incompatibilities()` | Declared `incompatible` dependencies whose target is present. |
-| `report()` | A serializable `GraphReport` with the nodes and every finding. |
+| Query                                      | Returns                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| `providers(id)`                            | Nodes that declare `id` or provide it as an alias.                       |
+| `declarers(id)`                            | Nodes that declare `id` as their own id, ignoring aliases.               |
+| `dependencies_of(id, optional)`            | Nodes the providers of `id` depend on.                                   |
+| `dependents_of(id, optional)`              | Nodes that declare a dependency on `id`.                                 |
+| `transitive_dependencies_of(id, optional)` | The dependency closure of the providers of `id`.                         |
+| `transitive_dependents_of(id, optional)`   | Every node that depends on `id`, directly or indirectly.                 |
+| `orphans_if_removed(id, optional)`         | Nodes that lose every remaining required dependent when `id` is removed. |
+| `missing_dependencies()`                   | Required dependencies that no node provides.                             |
+| `duplicate_ids()`                          | Ids declared by more than one JAR of the same loader.                    |
+| `incompatibilities()`                      | Declared `incompatible` dependencies whose target is present.            |
+| `report()`                                 | A serializable `GraphReport` with the nodes and every finding.           |
 
 `optional` includes `Optional`, `Recommended`, and `Suggested` edges. `Required`
 edges are always counted; `LoadBefore` is ordering and `Incompatible` is

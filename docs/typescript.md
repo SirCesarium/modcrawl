@@ -1,11 +1,13 @@
 ---
 title: "TypeScript and npm"
-description: "Use the published npm package with typed JSON results."
+seoTitle: "modcrawl npm and TypeScript package"
+description: "Use the modcrawl npm package from TypeScript or JavaScript, with typed JSON results for loaders, metadata, dependencies and sides."
 topics:
   - "Library"
   - "TypeScript"
   - "npm"
 section: "Library"
+updated: "2026-12-09 UTC-4"
 ---
 
 The `modcrawl` npm package is the wasm-pack `web` build of the crate. It is an
