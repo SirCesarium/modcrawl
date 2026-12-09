@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { twMerge } from 'tailwind-merge';
 	import CodeToolbar from '#app/docs/CodeToolbar.svelte';
 	import { highlightCode } from './prism';
 
@@ -24,7 +25,10 @@
 
 <div
 	data-code-block
-	class="group/code relative my-6 overflow-hidden rounded-md border border-white/10 bg-neutral-900/50 {className}"
+	class={twMerge(
+		'group/code relative my-6 overflow-hidden rounded-md border border-white/10 bg-neutral-900/50',
+		className
+	)}
 >
 	<CodeToolbar {language} />
 	<!-- eslint-disable svelte/no-at-html-tags -- Safe internal Prism.js highlighted output -->
