@@ -3,8 +3,8 @@
 Rust library, CLI, and WASM/npm package that inspects Minecraft mod and plugin
 JARs: loader detection, metadata, dependencies, and class-file analysis.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. It is the source of
-truth for pull requests, dependency requests, licensing, and review.
+Dependency, license, and pull request rules are in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 
@@ -17,37 +17,23 @@ truth for pull requests, dependency requests, licensing, and review.
 | `tests/` | Integration tests; `TempJar` in `tests/common`. |
 | `fuzz/` | `cargo-fuzz` targets. |
 | `web/` | SvelteKit app. See `web/AGENTS.md`. |
-| `scripts/` | `fetch_modrinth_fixtures.sh`, which fills `.smoke_fixtures/`. |
+| `scripts/` | `check.sh`, `install-hooks.sh`, `fetch_modrinth_fixtures.sh`. |
 
 Rust 1.89.0, edition 2024. The toolchain is pinned by `rust-version` in
 `Cargo.toml`.
 
 ## Commands
 
-These mirror CI exactly. Run them from the repository root.
+Run from the repository root. `check.sh` mirrors CI for Rust and web.
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --all-features --all-targets -- -D warnings
-cargo test --all-features
-cargo check --all-features --locked
-cargo check --target wasm32-unknown-unknown --no-default-features --features classfile,wasm
+./scripts/check.sh
 cargo audit
 cargo deny check
 ```
 
-Web, from `web/`:
-
-```sh
-bun install --frozen-lockfile
-bun run lint
-bun run check
-bun run test
-bun run build
-```
-
-Run the full set when you finish a task or when the user asks for a pull
-request. Do not run it after every prompt.
+Run them when you finish a task or when the user asks for a pull request. Do not
+run them after every prompt.
 
 **Before declaring a task done, you must run every applicable command above and
 confirm it exits with code 0.** Fix any failure before responding. If a check
@@ -74,7 +60,8 @@ explain why CI may still pass.
   `eprintln!`, and `dbg!` are forbidden in `src/core`, `src/lib.rs`, and
   `src/error.rs`. `dbg!` is allowed only while debugging a local change and must
   not survive the commit. Output belongs in `src/ui`, which `--json` bypasses.
-- **Never edit `.github/workflows`.** Only the maintainer changes them.
+- **Never edit `.github/workflows`.** Read
+  [CI changes](CONTRIBUTING.md#ci-changes) to understand the flow.
 - **No new dependency without a prior issue and maintainer approval.** If a task
   seems to need one, ask before touching `Cargo.toml`: "I plan to add X, but
   CONTRIBUTING requires a prior issue. Do you approve? You will need to open the
@@ -121,11 +108,8 @@ matching one before starting:
 
 ## MCPs
 
-Configuration snippets live in `.agents/mcps/<server>/mcp.jsonc`, written for
-OpenCode. `.agents/mcps/README.md` gives the same servers for Claude Code
-(`.mcp.json`) and Antigravity CLI (`.agents/mcp_config.json` or the global
-`~/.gemini/config/mcp_config.json`). Nothing loads them automatically, and no
-server is committed as active configuration.
+Configuration snippets live in `.agents/mcps/<server>/mcp.jsonc`. Nothing loads
+them automatically, and no server is committed as active configuration.
 
 If a task would clearly benefit from an MCP that is not installed, suggest it to
 the user. Do not configure it yourself.
@@ -156,8 +140,8 @@ gh issue list --json number,title,body | npx @toon-format/cli
 
 `npm install -g @toon-format/cli` installs the shorter `toon` command.
 
-Do not add `[🤖]` to commit messages. The marker belongs only in the pull request
-title, and whoever opens the PR decides whether it applies.
+If the user explicitly asks you to open a pull request, add `[🤖 BOT]` to its
+title. Never add the marker to commit messages.
 
 ## Working on tasks
 
