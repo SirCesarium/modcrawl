@@ -5,7 +5,7 @@ mod common;
 use std::fs::File;
 use std::process::Command;
 
-use modcrawl::{ModMetadata, read_metadata, read_metadata_reader};
+use modcrawl::{Error, ModMetadata, read_metadata, read_metadata_reader};
 use serde_json::Value;
 
 #[test]
@@ -274,4 +274,40 @@ fn run_json(args: &[&str]) -> Value {
     assert!(output.status.success(), "modcrawl {args:?} failed");
 
     serde_json::from_slice(&output.stdout).expect("output is not valid JSON")
+}
+
+#[test]
+fn malformed_fabric_metadata_fails_without_panicking() {
+    let cases: &[(&str, &[u8])] = &[
+        ("array instead of object", b"[]"),
+        (
+            "depends is a string",
+            br#"{"schemaVersion":1,"id":"m","version":"1.0.0","depends":"nope"}"#,
+        ),
+        (
+            "schemaVersion is a string",
+            br#"{"schemaVersion":"one","id":"m","version":"1.0.0"}"#,
+        ),
+    ];
+
+    for (name, bytes) in cases {
+        let jar = common::TempJar::from_entries(&[("fabric.mod.json", *bytes)]);
+        let result = read_metadata(jar.path());
+
+        assert!(
+            matches!(result, Err(Error::Json(_))),
+            "{name} should be a JSON error, got {result:?}"
+        );
+    }
+}
+
+#[test]
+fn non_utf8_metadata_fails_without_panicking() {
+    let jar = common::TempJar::from_entries(&[("fabric.mod.json", b"\xff\xfe\x00")]);
+    let result = read_metadata(jar.path());
+
+    assert!(
+        matches!(result, Err(Error::Io(_))),
+        "non-UTF-8 metadata should be an I/O error, got {result:?}"
+    );
 }
