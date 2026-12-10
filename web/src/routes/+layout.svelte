@@ -19,6 +19,12 @@
 	<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 	<link rel="manifest" href="/site.webmanifest" />
 	<link rel="alternate" type="text/plain" href="/llms.txt" title="modcrawl for LLMs" />
+	<link
+		rel="alternate"
+		type="text/plain"
+		href="/llms-full.txt"
+		title="modcrawl full documentation"
+	/>
 	<link rel="alternate" type="application/rss+xml" title="modcrawl releases" href={site.feed} />
 	<meta name="theme-color" content="#0a0a0a" />
 	<meta name="author" content="Cesar Marcano (SirCesarium)" />
