@@ -154,3 +154,91 @@ fn embedded_has_mixins<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<bo
 
     Ok(found)
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::env;
+    use std::fs;
+    use std::io::{Cursor, Write};
+    use std::process;
+
+    use zip::ZipWriter;
+    use zip::write::SimpleFileOptions;
+
+    use super::GraphBuilder;
+
+    fn jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+
+        for (name, contents) in entries {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(contents).unwrap();
+        }
+
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn fabric_mod(id: &str, depends: &str) -> Vec<u8> {
+        let metadata = format!(
+            r#"{{"schemaVersion":1,"id":"{id}","version":"1.0.0","depends":{{{depends}}}}}"#
+        );
+
+        let nested = jar(&[("inner.mixins.json", b"{}")]);
+
+        jar(&[
+            ("fabric.mod.json", metadata.as_bytes()),
+            ("assets/example/lang/en_us.json", b"{}"),
+            ("data/example/recipe.json", b"{}"),
+            ("example.mixins.json", b"{}"),
+            ("example.accesswidener", b"accessWidener v1 named"),
+            ("META-INF/services/com.example.Service", b"com.example.Impl"),
+            ("META-INF/jars/inner.jar", &nested),
+            ("libexample.so", b"\x7fELF"),
+        ])
+    }
+
+    #[test]
+    fn appending_built_nodes_matches_add_path() {
+        let dir = env::temp_dir().join(format!("modcrawl-graph-builder-{}", process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let alpha = dir.join("alpha.jar");
+        let beta = dir.join("beta.jar");
+        fs::write(&alpha, fabric_mod("alpha", r#""beta":"*""#)).unwrap();
+        fs::write(&beta, fabric_mod("beta", "")).unwrap();
+
+        for include_entries in [false, true] {
+            let mut by_add_path = GraphBuilder::new();
+            by_add_path.include_entries(include_entries);
+            by_add_path.add_path(&alpha).unwrap();
+            by_add_path.add_path(&beta).unwrap();
+
+            let mut by_push = GraphBuilder::new();
+            by_push.include_entries(include_entries);
+            for path in [&alpha, &beta] {
+                by_push.push(GraphBuilder::node_from_path(path, include_entries).unwrap());
+            }
+
+            let serial = by_add_path.build().report();
+            let appended = by_push.build().report();
+
+            assert_eq!(serial.nodes.len(), 2);
+            assert!(serial.nodes[0].features.mixins, "fixture must ship mixins");
+            assert!(
+                serial.nodes[0].features.jar_in_jar,
+                "fixture must ship an embedded jar"
+            );
+            assert_eq!(
+                serial.nodes[0].entries.is_empty(),
+                !include_entries,
+                "include_entries must reach the node"
+            );
+
+            assert_eq!(serial, appended, "include_entries={include_entries}");
+        }
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -317,6 +317,45 @@ fn mixins_overlaps_pairs_groups_by_jar_pair() {
 }
 
 #[test]
+fn missing_input_keeps_mixin_overlap_labels_aligned() {
+    let target = "net/minecraft/client/Minecraft";
+    let class_a = common::mixin_class_bytes("com/example/MixA", target);
+    let class_b = common::mixin_class_bytes("com/example/MixB", target);
+
+    let first = fabric_with_entries("mixin_first", &[("com/example/MixA.class", &class_a)]);
+    let last = fabric_with_entries("mixin_last", &[("com/example/MixB.class", &class_b)]);
+    let missing = common::TempJar::from_bytes(b"not a zip archive");
+
+    let output = run(&[
+        "filter",
+        "--json",
+        "--mixin-overlap",
+        path_of(&first),
+        path_of(&missing),
+        path_of(&last),
+    ]);
+
+    assert_eq!(output.status.code(), Some(1));
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(path_of(&missing)),
+        "the unreadable input must be reported: {stderr}"
+    );
+
+    let entries: Vec<Value> =
+        serde_json::from_slice(&output.stdout).expect("stdout is not valid JSON");
+    assert_eq!(files(&entries), [path_of(&first), path_of(&last)]);
+
+    for entry in &entries {
+        assert_eq!(
+            entry["matches"],
+            serde_json::json!([{"kind": "mixin_overlap", "value": target}])
+        );
+    }
+}
+
+#[test]
 fn mixins_conflicts_reports_shared_injection_methods() {
     let target = "net/minecraft/client/Minecraft";
     let class_a = common::mixin_injection_class_bytes("com/example/MixA", target, "tick", "HEAD");
