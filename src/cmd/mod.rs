@@ -324,14 +324,15 @@ pub(crate) fn is_stdin_request(paths: &[PathBuf]) -> bool {
     paths.is_empty() || (paths.len() == 1 && paths[0] == Path::new("-"))
 }
 
+/// Upper bound on piped input, so a runaway stream cannot exhaust memory.
+const MAX_STDIN_SIZE: usize = 256 * 1024 * 1024;
+
 /// Read stdin, failing when it is a terminal so an invocation without
 /// arguments reports usage instead of blocking.
 ///
 /// # Errors
 ///
 /// Returns an error if stdin cannot be read, or if it is a terminal.
-const MAX_STDIN_SIZE: usize = 256 * 1024 * 1024;
-
 pub(crate) fn read_stdin() -> Result<Stdin> {
     if io::stdin().is_terminal() {
         return Err(Error::Usage(String::from(
