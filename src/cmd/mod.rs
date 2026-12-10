@@ -461,6 +461,7 @@ mod tests {
     use std::env;
     use std::fs;
     use std::os::unix::fs as unix_fs;
+    use std::panic::catch_unwind;
     use std::path::Path;
     use std::slice;
     use std::time::Duration;
@@ -714,6 +715,28 @@ mod tests {
     #[test]
     fn map_parallel_handles_a_single_item() {
         assert_eq!(map_parallel(&[7], |item| item + 1), vec![8]);
+    }
+
+    #[test]
+    fn map_parallel_handles_an_empty_input() {
+        let empty: [i32; 0] = [];
+        let results = map_parallel(&empty, |item| *item);
+
+        assert_eq!(results, Vec::<i32>::new());
+    }
+
+    #[test]
+    fn map_parallel_propagates_a_worker_panic() {
+        let items = [1, 2, 3];
+
+        let result = catch_unwind(|| {
+            map_parallel(&items, |item| {
+                assert_ne!(*item, 2, "worker panic");
+                *item
+            })
+        });
+
+        assert!(result.is_err(), "a worker panic must not be swallowed");
     }
 
     #[test]

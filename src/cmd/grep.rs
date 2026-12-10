@@ -158,3 +158,54 @@ pub fn run(args: &Args) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::env;
+    use std::fs;
+    use std::io::{Cursor, Write};
+    use std::process;
+
+    use zip::ZipWriter;
+    use zip::write::SimpleFileOptions;
+
+    use super::*;
+
+    /// A JAR whose only class is unparsable but contains the search pattern,
+    /// so the byte-level pre-filter keeps it as a candidate.
+    fn jar_with_unparsable_class() -> Vec<u8> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("com/example/Broken.class", SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"not a class file").unwrap();
+
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn args(path: PathBuf, strict: bool) -> Args {
+        Args {
+            pattern: String::from("not a class"),
+            path: vec![path],
+            quiet: true,
+            json: true,
+            limit: None,
+            strict,
+            scan: ScanArgs::default(),
+        }
+    }
+
+    #[test]
+    fn strict_mode_fails_when_a_matching_class_cannot_be_parsed() {
+        let path = env::temp_dir().join(format!("modcrawl-grep-strict-{}.jar", process::id()));
+        fs::write(&path, jar_with_unparsable_class()).unwrap();
+
+        let lenient = run(&args(path.clone(), false));
+        let strict = run(&args(path.clone(), true));
+
+        fs::remove_file(&path).unwrap();
+
+        assert!(lenient.is_ok(), "skipping is not an error by default");
+        assert!(matches!(strict, Err(Error::ClassFile(_))));
+    }
+}
