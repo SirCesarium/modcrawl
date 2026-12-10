@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Commands"
 section: "Getting Started"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-10 UTC-4"
 ---
 
 Each command answers one kind of question about the JARs you give it. They all
@@ -107,6 +107,10 @@ warning: MyMod.jar: 1 class file(s) could not be parsed
 
 Without `--strict` the command still succeeds. With `--strict` it exits with
 status 1 after listing the classes it did parse.
+
+By default, `grep` and `mixins` read a class's bytes only to decide whether it
+can contain a match, so a broken class that cannot match is not parsed or
+reported. `--strict` parses every class and reports every failure.
 
 ## Shell JARs
 
