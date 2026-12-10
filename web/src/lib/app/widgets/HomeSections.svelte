@@ -773,9 +773,7 @@ modcrawl dupes ./mods`}
 					>crawl
 				</Typography>
 			</div>
-			<p class="max-w-xs text-sm leading-6 text-neutral-400">
-				Inspect Minecraft mods and plugins.
-			</p>
+			<p class="max-w-xs text-sm leading-6 text-neutral-400">Inspect Minecraft mods and plugins.</p>
 		</div>
 
 		<nav
