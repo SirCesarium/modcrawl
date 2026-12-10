@@ -722,7 +722,7 @@ modcrawl dupes ./mods`}
 						active={visible.local}
 						{reducedMotion}
 						cursorClass="bg-purple-300"
-						segments={[{ text: 'Enough reading' }]}
+						segments={[{ text: 'Enough reading!' }]}
 					/>
 				</Typography>
 				<p class="mt-4 text-base leading-7 text-neutral-300 sm:text-lg">
@@ -774,7 +774,7 @@ modcrawl dupes ./mods`}
 				</Typography>
 			</div>
 			<p class="max-w-xs text-sm leading-6 text-neutral-400">
-				Inspect Minecraft mods and plugins locally with the CLI or Rust.
+				Inspect Minecraft mods and plugins.
 			</p>
 		</div>
 

@@ -24,13 +24,14 @@
 </script>
 
 <dialog
+	id="downloads-modal"
 	bind:this={dialog}
 	{onclose}
 	onclick={(event) => {
 		if (event.target === dialog) onclose();
 	}}
 	aria-labelledby="downloads-modal-title"
-	class="m-auto max-h-[calc(100svh-2rem)] w-[min(calc(100vw-2rem),44rem)] overflow-y-auto border border-white/10 bg-neutral-950 p-0 text-neutral-200 shadow-[4px_4px_0_0_rgba(0,0,0,0.85)] backdrop:bg-black/80"
+	class="m-auto max-h-[calc(100svh-2rem)] w-[min(calc(100vw-2rem),44rem)] overflow-y-auto border border-white/10 bg-neutral-950 p-0 text-neutral-200 shadow-[4px_4px_0_0_rgba(0,0,0,0.85)]"
 >
 	<div class="p-6 sm:p-8">
 		<div class="flex items-start justify-between gap-4">

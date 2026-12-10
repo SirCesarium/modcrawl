@@ -152,14 +152,15 @@
 	});
 </script>
 
-<span class="relative inline-block" aria-label={fullText}>
-	<span class="invisible select-none" aria-hidden="true">
+<span class="inline-grid">
+	<span class="sr-only">{fullText}</span>
+	<span class="invisible col-start-1 row-start-1 select-none" aria-hidden="true">
 		{#each segments as segment, index (index)}
 			<span class={segment.class}>{segment.text}</span>
 		{/each}
 	</span>
 
-	<span class="absolute inset-0" aria-hidden="true">
+	<span class="col-start-1 row-start-1" aria-hidden="true">
 		{#each visibleGroups as group, groupIndex (groupIndex)}
 			{#if group.kind === 'space'}
 				<span>{group.char}</span>
