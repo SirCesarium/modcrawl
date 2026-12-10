@@ -36,6 +36,9 @@ function docsWatcher(): Plugin {
 
 /** Vite and Vitest configuration for the web app. */
 export default defineConfig({
+	build: {
+		sourcemap: true
+	},
 	resolve: {
 		alias: [
 			{
