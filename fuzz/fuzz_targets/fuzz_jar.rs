@@ -23,6 +23,11 @@ fuzz_target!(|data: &[u8]| {
     cursor.set_position(0);
     let _ = grep_reader(&mut cursor, "test");
 
+    // A separator-only pattern cannot use the raw-byte pre-filter, so it walks
+    // every class and assembles refs during the scan.
+    cursor.set_position(0);
+    let _ = grep_reader(&mut cursor, "owner.name:()V");
+
     cursor.set_position(0);
     let _ = mixins_reader(&mut cursor);
 });
