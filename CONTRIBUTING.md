@@ -26,6 +26,20 @@ Optional Git hooks run a fast format check before each commit and the full suite
 ./scripts/install-hooks.sh
 ```
 
+## Architecture
+
+| Path | Contents |
+| --- | --- |
+| `src/core` | Analysis: loader detection, metadata, dependencies, class files, sides. Plain Rust; never writes to the terminal. |
+| `src/cmd` | Clap subcommands and shared input handling. One module per command. |
+| `src/ui` | Rendering and every write to the terminal. `--json` bypasses it. |
+| `src/wasm.rs` | `wasm-bindgen` exports mirroring the CLI commands. |
+| `tests/` | Integration tests; `TempJar` lives in `tests/common`. |
+
+Data flows `cmd` → `core` → values, then `ui` renders them. When a result needs a new field, add it to the `core` type: the `--json` path picks it up and `ui` decides how to print it.
+
+Loaders register through the `ModHandler` trait and `REGISTRY`. Each class-file scan exposes `foo` (path), `foo_reader` (any `Read`), and `scan_foo` (returns `ClassScan` with the skipped classes); the `*_complete` variants are crate-internal and parse every candidate instead of trusting the byte-level pre-filter, which is what `--strict` needs.
+
 ## Code rules
 
 - Follow the lints in `Cargo.toml`; no `unwrap` or `expect` outside tests. Return errors instead of panicking.

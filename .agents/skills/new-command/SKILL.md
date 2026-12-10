@@ -5,7 +5,7 @@ description: Add a CLI subcommand to modcrawl with its rendering module, --json 
 
 # Adding a command
 
-Six files change. `src/cmd/metadata.rs` with `src/ui/metadata.rs` is the
+Six files change. `src/cmd/metadata.rs` with `src/ui/metadata/` is the
 reference implementation; read both first.
 
 ## 1. Core
