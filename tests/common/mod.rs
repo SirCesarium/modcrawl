@@ -116,11 +116,17 @@ fn pool_class(pool: &mut Vec<Vec<u8>>, name: &str) -> u16 {
     u16::try_from(pool.len()).expect("fits a u16")
 }
 
-fn annotation_attribute(pool: &mut Vec<Vec<u8>>, annotation: &[u8]) -> Vec<u8> {
+fn annotation_attribute(pool: &mut Vec<Vec<u8>>, annotations: &[&[u8]]) -> Vec<u8> {
     let name_index = pool_utf8(pool, "RuntimeVisibleAnnotations");
     let mut body = Vec::new();
-    body.extend_from_slice(&1u16.to_be_bytes());
-    body.extend_from_slice(annotation);
+    body.extend_from_slice(
+        &u16::try_from(annotations.len())
+            .expect("annotation count fits a u16")
+            .to_be_bytes(),
+    );
+    for annotation in annotations {
+        body.extend_from_slice(annotation);
+    }
 
     let mut attribute = Vec::new();
     attribute.extend_from_slice(&name_index.to_be_bytes());
@@ -174,7 +180,7 @@ pub fn mixin_class_bytes(class_name: &str, target: &str) -> Vec<u8> {
     let this_class = pool_class(&mut pool, class_name);
     let super_class = pool_class(&mut pool, "java/lang/Object");
     let annotation = mixin_annotation(&mut pool, target);
-    let attribute = annotation_attribute(&mut pool, &annotation);
+    let attribute = annotation_attribute(&mut pool, &[&annotation]);
 
     let mut bytes = class_header(&pool, this_class, super_class);
     bytes.extend_from_slice(&0u16.to_be_bytes());
@@ -196,7 +202,7 @@ pub fn mixin_injection_class_bytes(
     let this_class = pool_class(&mut pool, class_name);
     let super_class = pool_class(&mut pool, "java/lang/Object");
     let class_annotation = mixin_annotation(&mut pool, target);
-    let class_attribute = annotation_attribute(&mut pool, &class_annotation);
+    let class_attribute = annotation_attribute(&mut pool, &[&class_annotation]);
 
     let inject_type = pool_utf8(&mut pool, "Lorg/spongepowered/asm/mixin/injection/Inject;");
     let method_name = pool_utf8(&mut pool, "method");
@@ -219,7 +225,7 @@ pub fn mixin_injection_class_bytes(
     annotation.push(b'@');
     annotation.extend_from_slice(&at_annotation);
 
-    let attribute = annotation_attribute(&mut pool, &annotation);
+    let attribute = annotation_attribute(&mut pool, &[&annotation]);
 
     let name_index = pool_utf8(&mut pool, method);
     let descriptor_index = pool_utf8(&mut pool, "()V");
@@ -235,6 +241,121 @@ pub fn mixin_injection_class_bytes(
     bytes.extend_from_slice(&attribute);
     bytes.extend_from_slice(&1u16.to_be_bytes());
     bytes.extend_from_slice(&class_attribute);
+    bytes
+}
+
+/// A class-level annotation the fixtures can encode.
+pub enum ClassAnnotation<'a> {
+    /// An annotation with no element-value pairs, such as a bare `@Mod`.
+    Empty {
+        /// Annotation type descriptor.
+        ty: &'a str,
+    },
+    /// An enum-valued element, as in `@Mod(dist = Dist.CLIENT)`.
+    Enum {
+        /// Annotation type descriptor.
+        ty: &'a str,
+        /// Element name, such as `dist` or `value`.
+        element: &'a str,
+        /// Enum type descriptor.
+        enum_ty: &'a str,
+        /// Enum constant name, such as `CLIENT`.
+        constant: &'a str,
+    },
+    /// A boolean element, as in `@Mod(clientSideOnly = true)`.
+    Boolean {
+        /// Annotation type descriptor.
+        ty: &'a str,
+        /// Element name, such as `clientSideOnly`.
+        element: &'a str,
+        /// Declared value.
+        value: bool,
+    },
+}
+
+impl ClassAnnotation<'_> {
+    fn ty(&self) -> &str {
+        match self {
+            Self::Empty { ty } | Self::Enum { ty, .. } | Self::Boolean { ty, .. } => ty,
+        }
+    }
+}
+
+/// A class carrying the given class-level annotations.
+pub fn annotated_class_bytes(annotations: &[ClassAnnotation<'_>]) -> Vec<u8> {
+    let mut pool = Vec::new();
+    let this_class = pool_class(&mut pool, "com/example/Annotated");
+    let super_class = pool_class(&mut pool, "java/lang/Object");
+
+    let mut encoded = Vec::new();
+    for annotation in annotations {
+        encoded.push(encode_annotation(&mut pool, annotation));
+    }
+
+    let refs: Vec<&[u8]> = encoded.iter().map(Vec::as_slice).collect();
+    let attribute = annotation_attribute(&mut pool, &refs);
+
+    let mut bytes = class_header(&pool, this_class, super_class);
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&0u16.to_be_bytes());
+    bytes.extend_from_slice(&1u16.to_be_bytes());
+    bytes.extend_from_slice(&attribute);
+    bytes
+}
+
+fn encode_annotation(pool: &mut Vec<Vec<u8>>, annotation: &ClassAnnotation<'_>) -> Vec<u8> {
+    let ty_index = pool_utf8(pool, annotation.ty());
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&ty_index.to_be_bytes());
+
+    match annotation {
+        ClassAnnotation::Empty { .. } => bytes.extend_from_slice(&0u16.to_be_bytes()),
+        ClassAnnotation::Enum {
+            element,
+            enum_ty,
+            constant,
+            ..
+        } => {
+            bytes.extend_from_slice(&1u16.to_be_bytes());
+
+            let name_index = pool_utf8(pool, element);
+            let enum_ty_index = pool_utf8(pool, enum_ty);
+            let constant_index = pool_utf8(pool, constant);
+
+            bytes.extend_from_slice(&name_index.to_be_bytes());
+            bytes.push(b'e');
+            bytes.extend_from_slice(&enum_ty_index.to_be_bytes());
+            bytes.extend_from_slice(&constant_index.to_be_bytes());
+        }
+        ClassAnnotation::Boolean { element, value, .. } => {
+            bytes.extend_from_slice(&1u16.to_be_bytes());
+
+            let name_index = pool_utf8(pool, element);
+            let mut integer = vec![0x03];
+            integer.extend_from_slice(&u32::from(*value).to_be_bytes());
+            pool.push(integer);
+            let value_index = u16::try_from(pool.len()).expect("fits a u16");
+
+            bytes.extend_from_slice(&name_index.to_be_bytes());
+            bytes.push(b'Z');
+            bytes.extend_from_slice(&value_index.to_be_bytes());
+        }
+    }
+
+    bytes
+}
+
+/// A class whose constant pool holds `text` as a plain string, with no
+/// annotations. Used to check that a descriptor alone never classifies a side.
+pub fn string_only_class_bytes(text: &str) -> Vec<u8> {
+    let mut pool = Vec::new();
+    let this_class = pool_class(&mut pool, "com/example/StringOnly");
+    let super_class = pool_class(&mut pool, "java/lang/Object");
+    pool_utf8(&mut pool, text);
+
+    let mut bytes = class_header(&pool, this_class, super_class);
+    bytes.extend_from_slice(&[0u8; 8]);
     bytes
 }
 

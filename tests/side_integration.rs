@@ -408,3 +408,137 @@ fn test_mixin_overlaps_reexported() {
     let from_buffers = find_mixin_overlaps_buffers(&[]).expect("buffer overlap search works");
     assert!(from_buffers.is_empty());
 }
+
+/// A `mods.toml` with no side information, so classification falls back to
+/// the bytecode annotations.
+fn mods_toml(id: &str) -> String {
+    format!(
+        r#"modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="{id}"
+version="1.0.0"
+"#
+    )
+}
+
+fn annotated_mod(manifest_name: &str, class: &[u8]) -> common::TempJar {
+    let manifest = mods_toml("annotated");
+
+    common::TempJar::from_entries(&[
+        (manifest_name, manifest.as_bytes()),
+        ("com/example/Annotated.class", class),
+    ])
+}
+
+const NEOFORGE_MOD: &str = "Lnet/neoforged/fml/common/Mod;";
+const NEOFORGE_DIST: &str = "Lnet/neoforged/api/distmarker/Dist;";
+const FORGE_MOD: &str = "Lcpw/mods/fml/common/Mod;";
+const ONLY_IN: &str = "Lnet/minecraftforge/api/distmarker/OnlyIn;";
+const SIDE_ONLY: &str = "Lcpw/mods/fml/relauncher/SideOnly;";
+const FORGE_DIST: &str = "Lnet/minecraftforge/api/distmarker/Dist;";
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_from_neoforge_class_dist() {
+    let dist = |constant| {
+        common::annotated_class_bytes(&[common::ClassAnnotation::Enum {
+            ty: NEOFORGE_MOD,
+            element: "dist",
+            enum_ty: NEOFORGE_DIST,
+            constant,
+        }])
+    };
+
+    let client = annotated_mod("META-INF/neoforge.mods.toml", &dist("CLIENT"));
+    assert_eq!(side(client.path()).unwrap(), Side::Client);
+
+    let server = annotated_mod("META-INF/neoforge.mods.toml", &dist("DEDICATED_SERVER"));
+    assert_eq!(side(server.path()).unwrap(), Side::Server);
+
+    let bare =
+        common::annotated_class_bytes(&[common::ClassAnnotation::Empty { ty: NEOFORGE_MOD }]);
+    let both = annotated_mod("META-INF/neoforge.mods.toml", &bare);
+    assert_eq!(side(both.path()).unwrap(), Side::Both);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_from_forge_class_flags() {
+    let flag = |element| {
+        common::annotated_class_bytes(&[common::ClassAnnotation::Boolean {
+            ty: FORGE_MOD,
+            element,
+            value: true,
+        }])
+    };
+
+    let client = annotated_mod("META-INF/mods.toml", &flag("clientSideOnly"));
+    assert_eq!(side(client.path()).unwrap(), Side::Client);
+
+    let server = annotated_mod("META-INF/mods.toml", &flag("serverSideOnly"));
+    assert_eq!(side(server.path()).unwrap(), Side::Server);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_from_legacy_class_annotations() {
+    let with_mod = |annotation: common::ClassAnnotation<'_>| {
+        common::annotated_class_bytes(&[
+            common::ClassAnnotation::Empty { ty: FORGE_MOD },
+            annotation,
+        ])
+    };
+
+    let only_in_client = annotated_mod(
+        "META-INF/mods.toml",
+        &with_mod(common::ClassAnnotation::Enum {
+            ty: ONLY_IN,
+            element: "value",
+            enum_ty: FORGE_DIST,
+            constant: "CLIENT",
+        }),
+    );
+    assert_eq!(side(only_in_client.path()).unwrap(), Side::Client);
+
+    let only_in_server = annotated_mod(
+        "META-INF/mods.toml",
+        &with_mod(common::ClassAnnotation::Enum {
+            ty: ONLY_IN,
+            element: "value",
+            enum_ty: FORGE_DIST,
+            constant: "DEDICATED_SERVER",
+        }),
+    );
+    assert_eq!(side(only_in_server.path()).unwrap(), Side::Server);
+
+    let side_only_client = annotated_mod(
+        "META-INF/mods.toml",
+        &with_mod(common::ClassAnnotation::Enum {
+            ty: SIDE_ONLY,
+            element: "value",
+            enum_ty: FORGE_DIST,
+            constant: "CLIENT",
+        }),
+    );
+    assert_eq!(side(side_only_client.path()).unwrap(), Side::Client);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_annotations_without_mod_do_not_classify() {
+    let only_in = common::annotated_class_bytes(&[common::ClassAnnotation::Enum {
+        ty: ONLY_IN,
+        element: "value",
+        enum_ty: FORGE_DIST,
+        constant: "CLIENT",
+    }]);
+    let jar = annotated_mod("META-INF/mods.toml", &only_in);
+    assert_eq!(side(jar.path()).unwrap(), Side::Unknown);
+
+    let string_only = common::string_only_class_bytes(ONLY_IN);
+    let jar = annotated_mod("META-INF/mods.toml", &string_only);
+    assert_eq!(side(jar.path()).unwrap(), Side::Unknown);
+}
