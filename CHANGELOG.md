@@ -6,6 +6,19 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Scanning commands analyze JARs in parallel across the available cores while
+  keeping output and error order identical to a serial run.
+- `classes` reads only the class header instead of decoding the whole file.
+- `grep`, `mixins`, `mixins --overlaps`, `mixins --pairs`, and
+  `mixins --conflicts` skip class files whose bytes cannot match. `--strict`
+  still parses every class.
+
+### Added
+
+- `scripts/bench.sh` times the scanning commands against a directory of JARs.
+
 ## [1.0.0-rc.2] - 2026-12-08
 
 ### Added

@@ -7,7 +7,7 @@ use clap::Args as ClapArgs;
 use serde::Serialize;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Stdin, collect_jar_paths, is_stdin_request, read_stdin};
+use crate::cmd::{ScanArgs, Stdin, collect_jar_paths, is_stdin_request, map_parallel, read_stdin};
 use crate::core::detect_mod_type::ModType;
 use crate::core::identify::{identify, identify_reader};
 use crate::error::{Error, Result};
@@ -109,21 +109,24 @@ fn process_zip_chunks(data: &[u8], json: bool) -> Result<bool> {
 
 /// Collect and identify types for each JAR, returning entries or signalling failure.
 fn collect_entries(files: &[PathBuf]) -> (Vec<TypeEntry>, bool) {
+    let results = map_parallel(files, |file| identify(file));
+
+    let mut entries = Vec::new();
     let mut failed = false;
-    let entries = files
-        .iter()
-        .filter_map(|file| match identify(file) {
-            Ok(mod_type) => Some(TypeEntry {
+
+    for (file, result) in files.iter().zip(results) {
+        match result {
+            Ok(mod_type) => entries.push(TypeEntry {
                 file: file.display().to_string(),
                 mod_type,
             }),
             Err(e) => {
                 ui::file_error(&file.display().to_string(), &e);
                 failed = true;
-                None
             }
-        })
-        .collect();
+        }
+    }
+
     (entries, failed)
 }
 

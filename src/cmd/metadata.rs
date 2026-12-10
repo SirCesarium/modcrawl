@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::metadata::{read_metadata, read_metadata_reader};
 use crate::error::{Error, Result};
 use crate::ui;
@@ -37,11 +37,12 @@ pub fn run(args: &Args) -> Result<()> {
     let mut entries = Vec::new();
     let mut failed = false;
 
-    for source in &sources {
-        let meta = match source {
-            Source::Path(path) => read_metadata(path),
-            Source::Archive(data) => read_metadata_reader(&mut Cursor::new(data.as_slice())),
-        };
+    let metas = map_parallel(&sources, |source| match source {
+        Source::Path(path) => read_metadata(path),
+        Source::Archive(data) => read_metadata_reader(&mut Cursor::new(data.as_slice())),
+    });
+
+    for (source, meta) in sources.iter().zip(metas) {
         let meta = match meta {
             Ok(m) => m,
             Err(e) => {

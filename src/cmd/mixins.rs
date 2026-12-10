@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile::{
     self, group_mixin_conflicts, group_mixin_overlaps, group_mixin_pairs,
 };
@@ -85,13 +85,9 @@ pub fn run(args: &Args) -> Result<()> {
     let mut skipped = 0usize;
     let mut failed = false;
 
-    for source in &sources {
-        let scan = match source {
-            Source::Path(path) => classfile::scan_mixins(path),
-            Source::Archive(data) => {
-                classfile::scan_mixins_reader(&mut Cursor::new(data.as_slice()))
-            }
-        };
+    let scans = map_parallel(&sources, |source| scan_mixins_source(args, source));
+
+    for (source, scan) in sources.iter().zip(scans) {
         let scan = match scan {
             Ok(scan) => scan,
             Err(e) => {
@@ -190,6 +186,41 @@ pub fn run(args: &Args) -> Result<()> {
     Ok(())
 }
 
+/// Scan one source for mixin targets.
+///
+/// `--strict` must see every class file, so it gives up the byte-level
+/// pre-filter that makes the default scan fast.
+fn scan_mixins_source(
+    args: &Args,
+    source: &Source,
+) -> Result<classfile::ClassScan<classfile::MixinEntry>> {
+    match source {
+        Source::Path(path) if args.strict => classfile::scan_mixins_complete(path),
+        Source::Path(path) => classfile::scan_mixins(path),
+        Source::Archive(data) if args.strict => {
+            classfile::scan_mixins_complete_reader(&mut Cursor::new(data.as_slice()))
+        }
+        Source::Archive(data) => classfile::scan_mixins_reader(&mut Cursor::new(data.as_slice())),
+    }
+}
+
+/// Scan one source for method-level mixin injections.
+fn scan_injections_source(
+    args: &Args,
+    source: &Source,
+) -> Result<classfile::ClassScan<classfile::MixinInjection>> {
+    match source {
+        Source::Path(path) if args.strict => classfile::scan_mixin_injections_complete(path),
+        Source::Path(path) => classfile::scan_mixin_injections(path),
+        Source::Archive(data) if args.strict => {
+            classfile::scan_mixin_injections_complete_reader(&mut Cursor::new(data.as_slice()))
+        }
+        Source::Archive(data) => {
+            classfile::scan_mixin_injections_reader(&mut Cursor::new(data.as_slice()))
+        }
+    }
+}
+
 /// Scan method-level injections and report the methods targeted by more than
 /// one JAR.
 fn run_conflicts(args: &Args, sources: &[Source]) -> Result<()> {
@@ -197,13 +228,9 @@ fn run_conflicts(args: &Args, sources: &[Source]) -> Result<()> {
     let mut skipped = 0usize;
     let mut failed = false;
 
-    for source in sources {
-        let scan = match source {
-            Source::Path(path) => classfile::scan_mixin_injections(path),
-            Source::Archive(data) => {
-                classfile::scan_mixin_injections_reader(&mut Cursor::new(data.as_slice()))
-            }
-        };
+    let scans = map_parallel(sources, |source| scan_injections_source(args, source));
+
+    for (source, scan) in sources.iter().zip(scans) {
         let scan = match scan {
             Ok(scan) => scan,
             Err(e) => {

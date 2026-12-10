@@ -47,9 +47,30 @@ impl GraphBuilder {
     /// Returns an error if the file cannot be read, is not a valid ZIP archive,
     /// or its metadata cannot be parsed.
     pub fn add_path(&mut self, path: &Path) -> Result<()> {
+        let node = Self::node_from_path(path, self.include_entries)?;
+        self.nodes.push(node);
+
+        Ok(())
+    }
+
+    /// Build the node for a JAR on disk without touching the builder.
+    ///
+    /// Callers that analyze JARs in parallel use this together with
+    /// [`Self::push`], then append the nodes in their original order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read, is not a valid ZIP archive,
+    /// or its metadata cannot be parsed.
+    pub(crate) fn node_from_path(path: &Path, include_entries: bool) -> Result<ModNode> {
         let mut manager = ZipManager::new(path)?;
 
-        self.add_manager(&path.display().to_string(), &mut manager)
+        build_node(&path.display().to_string(), &mut manager, include_entries)
+    }
+
+    /// Append a node built by [`Self::node_from_path`].
+    pub(crate) fn push(&mut self, node: ModNode) {
+        self.nodes.push(node);
     }
 
     /// Adds an in-memory JAR under `label`.
@@ -62,7 +83,10 @@ impl GraphBuilder {
         let mut cursor = Cursor::new(bytes);
         let mut manager = ZipManager::from_reader(&mut cursor)?;
 
-        self.add_manager(label, &mut manager)
+        let node = build_node(label, &mut manager, self.include_entries)?;
+        self.nodes.push(node);
+
+        Ok(())
     }
 
     /// Consumes the builder and resolves the identifiers its nodes declare.
@@ -70,51 +94,46 @@ impl GraphBuilder {
     pub fn build(self) -> DependencyGraph {
         DependencyGraph::new(self.nodes)
     }
+}
 
-    fn add_manager<R: Read + Seek>(
-        &mut self,
-        label: &str,
-        manager: &mut ZipManager<R>,
-    ) -> Result<()> {
-        let names: Vec<String> = manager
-            .entries()?
-            .iter()
-            .filter(|entry| !entry.is_dir)
-            .map(|entry| entry.name.clone())
-            .collect();
+/// Analyze one archive into the node the graph is built from.
+fn build_node<R: Read + Seek>(
+    label: &str,
+    manager: &mut ZipManager<R>,
+    include_entries: bool,
+) -> Result<ModNode> {
+    let names: Vec<String> = manager
+        .entries()?
+        .iter()
+        .filter(|entry| !entry.is_dir)
+        .map(|entry| entry.name.clone())
+        .collect();
 
-        let loader = identify_impl(manager)?;
-        let (mods, side, metadata) = if loader == ModType::Unknown {
-            (Vec::new(), Side::Unknown, None)
-        } else {
-            let metadata = read_metadata_impl(manager)?;
-            let side = side_from_metadata(manager, &metadata)?;
-            let mods = metadata.entries();
+    let loader = identify_impl(manager)?;
+    let (mods, side, metadata) = if loader == ModType::Unknown {
+        (Vec::new(), Side::Unknown, None)
+    } else {
+        let metadata = read_metadata_impl(manager)?;
+        let side = side_from_metadata(manager, &metadata)?;
+        let mods = metadata.entries();
 
-            (mods, side, Some(metadata))
-        };
+        (mods, side, Some(metadata))
+    };
 
-        let report = analyze_impl(manager, false)?;
-        let mut features =
-            JarFeatures::from_entries(names.iter().map(String::as_str), metadata.as_ref());
-        features.mixins |= embedded_has_mixins(manager)?;
+    let report = analyze_impl(manager, false)?;
+    let mut features =
+        JarFeatures::from_entries(names.iter().map(String::as_str), metadata.as_ref());
+    features.mixins |= embedded_has_mixins(manager)?;
 
-        self.nodes.push(ModNode {
-            file: label.to_owned(),
-            loader,
-            side,
-            mods,
-            dependencies: report.dependencies,
-            features,
-            entries: if self.include_entries {
-                names
-            } else {
-                Vec::new()
-            },
-        });
-
-        Ok(())
-    }
+    Ok(ModNode {
+        file: label.to_owned(),
+        loader,
+        side,
+        mods,
+        dependencies: report.dependencies,
+        features,
+        entries: if include_entries { names } else { Vec::new() },
+    })
 }
 
 /// Whether an embedded JAR carries a mixin configuration of its own.

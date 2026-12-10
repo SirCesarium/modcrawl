@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::{json, to_string_pretty};
 
-use crate::cmd::{ScanArgs, collect_sources};
+use crate::cmd::{ScanArgs, collect_sources, map_parallel};
 use crate::core::classfile::{ClassIndex, group_conflicts};
 use crate::error::{Error, Result};
 use crate::ui;
@@ -66,13 +66,21 @@ pub fn run(args: &Args) -> Result<()> {
         }
     }
 
+    let indexes = map_parallel(&paths, |path| {
+        let mut index = ClassIndex::default();
+        index.add_path(path).map(|()| index)
+    });
+
     let mut index = ClassIndex::default();
     let mut failed = false;
 
-    for path in &paths {
-        if let Err(e) = index.add_path(path) {
-            ui::file_error(&path.display().to_string(), &e);
-            failed = true;
+    for (path, result) in paths.iter().zip(indexes) {
+        match result {
+            Ok(one) => index.merge(one),
+            Err(e) => {
+                ui::file_error(&path.display().to_string(), &e);
+                failed = true;
+            }
         }
     }
 

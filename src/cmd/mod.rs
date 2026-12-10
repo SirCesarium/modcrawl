@@ -21,7 +21,11 @@ mod dupes;
 use std::collections::HashSet;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
+use std::num::NonZeroUsize;
+use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use clap::{Args as ClapArgs, Parser, Subcommand};
 
@@ -393,6 +397,63 @@ pub(crate) fn collect_sources(paths: &[PathBuf], options: &ScanOptions) -> Resul
     })
 }
 
+/// Run `work` over `items` on every available core, returning the results in
+/// input order.
+///
+/// JARs are independent, so this is the unit of parallelism: every worker owns
+/// one archive at a time and the caller renders afterwards, which keeps output
+/// and error order identical to a serial run.
+pub(crate) fn map_parallel<T, U, F>(items: &[T], work: F) -> Vec<U>
+where
+    T: Sync,
+    U: Send,
+    F: Fn(&T) -> U + Sync,
+{
+    let threads = thread::available_parallelism()
+        .map_or(1, NonZeroUsize::get)
+        .min(items.len());
+
+    if threads <= 1 {
+        return items.iter().map(work).collect();
+    }
+
+    let next = AtomicUsize::new(0);
+
+    let chunks: Vec<Vec<(usize, U)>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                let next = &next;
+                let work = &work;
+                scope.spawn(move || {
+                    let mut done = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(index) else {
+                            break;
+                        };
+                        done.push((index, work(item)));
+                    }
+                    done
+                })
+            })
+            .collect();
+
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|payload| resume_unwind(payload))
+            })
+            .collect()
+    });
+
+    let mut ordered: Vec<(usize, U)> = chunks.into_iter().flatten().collect();
+    ordered.sort_unstable_by_key(|(index, _)| *index);
+
+    ordered.into_iter().map(|(_, item)| item).collect()
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
@@ -401,6 +462,7 @@ mod tests {
     use std::os::unix::fs as unix_fs;
     use std::path::Path;
     use std::slice;
+    use std::time::Duration;
 
     use super::*;
 
@@ -632,6 +694,25 @@ mod tests {
         let large_stream = io::repeat(0).take((MAX_STDIN_SIZE as u64) + 10);
         let result = read_stdin_reader(large_stream);
         assert!(matches!(result, Err(Error::Usage(_))));
+    }
+
+    #[test]
+    fn map_parallel_preserves_input_order() {
+        let items: Vec<usize> = (0..64).collect();
+        let results = map_parallel(&items, |item| {
+            thread::sleep(Duration::from_micros((64 - item) as u64));
+            item * 2
+        });
+
+        assert_eq!(
+            results,
+            items.iter().map(|item| item * 2).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn map_parallel_handles_a_single_item() {
+        assert_eq!(map_parallel(&[7], |item| item + 1), vec![8]);
     }
 
     #[test]

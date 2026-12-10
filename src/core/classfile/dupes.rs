@@ -150,6 +150,22 @@ impl ClassIndex {
         Ok(())
     }
 
+    /// Fold another index into this one.
+    ///
+    /// Merging in input order keeps each class's holder list in the same order
+    /// a single serial pass would produce.
+    pub(crate) fn merge(&mut self, other: Self) {
+        for (class_name, files) in other.classes {
+            let known = self.classes.entry(class_name).or_default();
+
+            for file in files {
+                if !known.contains(&file) {
+                    known.push(file);
+                }
+            }
+        }
+    }
+
     /// Classes that appear in more than one archive.
     pub(crate) fn into_duplicates(self) -> Vec<DupEntry> {
         self.classes

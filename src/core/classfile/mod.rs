@@ -7,8 +7,9 @@
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Seek};
-use std::panic;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
+use std::result::Result as StdResult;
 
 use java_class_rs::{
     Annotation, ClassAccessFlags, ClassFile, ConstantPoolEntry, ElementValue, ParsedAttribute,
@@ -340,13 +341,19 @@ pub fn scan_classes_reader<R: Read>(reader: &mut R) -> Result<ClassScan<ClassEnt
 }
 
 fn list_classes_impl<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<ClassScan<ClassEntry>> {
-    scan_jar(manager, "", &mut |cf, name| {
-        vec![ClassEntry {
-            name: name.to_string(),
-            java_version: java_version_string(cf.major_version, cf.minor_version),
-            access_flags: format_class_access_flags(cf.access_flags),
-        }]
-    })
+    scan_jar(
+        manager,
+        "",
+        &[],
+        &mut parse_class_header,
+        &mut |header, name| {
+            vec![ClassEntry {
+                name: name.to_string(),
+                java_version: java_version_string(header.major_version, header.minor_version),
+                access_flags: format_class_access_flags(header.access_flags),
+            }]
+        },
+    )
 }
 
 /// Search the constant pool of all `.class` files in a JAR for a pattern.
@@ -376,7 +383,21 @@ pub fn grep_reader<R: Read>(reader: &mut R, pattern: &str) -> Result<Vec<GrepMat
 /// Returns an error if the JAR cannot be read.
 pub fn scan_grep(path: &Path, pattern: &str) -> Result<ClassScan<GrepMatch>> {
     let mut manager = ZipManager::new(path)?;
-    grep_impl(&mut manager, pattern)
+    grep_impl(&mut manager, pattern, true)
+}
+
+/// Search the constant pool of every class in a JAR, parsing classes the
+/// byte-level pre-filter would have skipped.
+///
+/// This is the complete form of [`scan_grep`], meant for callers that must
+/// validate every class file such as `--strict`.
+///
+/// # Errors
+///
+/// Returns an error if the JAR cannot be read.
+pub(crate) fn scan_grep_complete(path: &Path, pattern: &str) -> Result<ClassScan<GrepMatch>> {
+    let mut manager = ZipManager::new(path)?;
+    grep_impl(&mut manager, pattern, false)
 }
 
 /// Search the constant pool of all `.class` files in a JAR supplied by a
@@ -387,16 +408,44 @@ pub fn scan_grep(path: &Path, pattern: &str) -> Result<ClassScan<GrepMatch>> {
 /// Returns an error if the JAR cannot be read.
 pub fn scan_grep_reader<R: Read>(reader: &mut R, pattern: &str) -> Result<ClassScan<GrepMatch>> {
     let mut manager = ZipManager::from_reader(reader)?;
-    grep_impl(&mut manager, pattern)
+    grep_impl(&mut manager, pattern, true)
+}
+
+/// Reader counterpart of [`scan_grep_complete`].
+///
+/// # Errors
+///
+/// Returns an error if the archive cannot be read.
+pub(crate) fn scan_grep_complete_reader<R: Read>(
+    reader: &mut R,
+    pattern: &str,
+) -> Result<ClassScan<GrepMatch>> {
+    let mut manager = ZipManager::from_reader(reader)?;
+    grep_impl(&mut manager, pattern, false)
 }
 
 fn grep_impl<R: Read + Seek>(
     manager: &mut ZipManager<R>,
     pattern: &str,
+    prefilter: bool,
 ) -> Result<ClassScan<GrepMatch>> {
-    scan_jar(manager, "", &mut |cf, name| {
-        search_constant_pool(cf, name, pattern)
-    })
+    // Refs are compared as `class.name:descriptor`, a string assembled during
+    // the scan, so a pattern containing one of those separators can match
+    // without appearing as raw bytes. Non-ASCII text is stored as modified
+    // UTF-8, so only separator-free ASCII patterns can be pre-filtered.
+    let needles: Vec<&[u8]> = if prefilter && pattern.is_ascii() && !pattern.contains(['.', ':']) {
+        vec![pattern.as_bytes()]
+    } else {
+        Vec::new()
+    };
+
+    scan_jar(
+        manager,
+        "",
+        &needles,
+        &mut parse_full_class,
+        &mut |cf, name| search_constant_pool(cf, name, pattern),
+    )
 }
 
 /// Extract mixin targets from all `.class` files in a JAR.
@@ -431,7 +480,21 @@ pub fn mixins_reader<R: Read>(reader: &mut R) -> Result<Vec<MixinEntry>> {
 /// Returns an error if the JAR cannot be read.
 pub fn scan_mixins(path: &Path) -> Result<ClassScan<MixinEntry>> {
     let mut manager = ZipManager::new(path)?;
-    mixins_impl(&mut manager)
+    mixins_impl(&mut manager, true)
+}
+
+/// Extract mixin targets from every class in a JAR, parsing classes the
+/// byte-level pre-filter would have skipped.
+///
+/// This is the complete form of [`scan_mixins`], meant for callers that must
+/// validate every class file such as `--strict`.
+///
+/// # Errors
+///
+/// Returns an error if the JAR cannot be read.
+pub(crate) fn scan_mixins_complete(path: &Path) -> Result<ClassScan<MixinEntry>> {
+    let mut manager = ZipManager::new(path)?;
+    mixins_impl(&mut manager, false)
 }
 
 /// Extract mixin targets from a JAR supplied by a `Read` source and report the
@@ -444,7 +507,19 @@ pub fn scan_mixins(path: &Path) -> Result<ClassScan<MixinEntry>> {
 /// Returns an error if the JAR cannot be read.
 pub fn scan_mixins_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinEntry>> {
     let mut manager = ZipManager::from_reader(reader)?;
-    mixins_impl(&mut manager)
+    mixins_impl(&mut manager, true)
+}
+
+/// Reader counterpart of [`scan_mixins_complete`].
+///
+/// # Errors
+///
+/// Returns an error if the archive cannot be read.
+pub(crate) fn scan_mixins_complete_reader<R: Read>(
+    reader: &mut R,
+) -> Result<ClassScan<MixinEntry>> {
+    let mut manager = ZipManager::from_reader(reader)?;
+    mixins_impl(&mut manager, false)
 }
 
 /// Extract method-level mixin injections from a JAR on disk.
@@ -454,7 +529,21 @@ pub fn scan_mixins_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinEntr
 /// Returns an error if the JAR cannot be read.
 pub fn scan_mixin_injections(path: &Path) -> Result<ClassScan<MixinInjection>> {
     let mut manager = ZipManager::new(path)?;
-    mixin_injections_impl(&mut manager)
+    mixin_injections_impl(&mut manager, true)
+}
+
+/// Extract method-level mixin injections from every class in a JAR, parsing
+/// classes the byte-level pre-filter would have skipped.
+///
+/// This is the complete form of [`scan_mixin_injections`], meant for callers
+/// that must validate every class file such as `--strict`.
+///
+/// # Errors
+///
+/// Returns an error if the JAR cannot be read.
+pub(crate) fn scan_mixin_injections_complete(path: &Path) -> Result<ClassScan<MixinInjection>> {
+    let mut manager = ZipManager::new(path)?;
+    mixin_injections_impl(&mut manager, false)
 }
 
 /// Extract method-level mixin injections from a JAR supplied by a `Read`
@@ -465,7 +554,19 @@ pub fn scan_mixin_injections(path: &Path) -> Result<ClassScan<MixinInjection>> {
 /// Returns an error if the JAR cannot be read.
 pub fn scan_mixin_injections_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinInjection>> {
     let mut manager = ZipManager::from_reader(reader)?;
-    mixin_injections_impl(&mut manager)
+    mixin_injections_impl(&mut manager, true)
+}
+
+/// Reader counterpart of [`scan_mixin_injections_complete`].
+///
+/// # Errors
+///
+/// Returns an error if the archive cannot be read.
+pub(crate) fn scan_mixin_injections_complete_reader<R: Read>(
+    reader: &mut R,
+) -> Result<ClassScan<MixinInjection>> {
+    let mut manager = ZipManager::from_reader(reader)?;
+    mixin_injections_impl(&mut manager, false)
 }
 
 /// Find method-level mixin conflicts across multiple JARs on disk.
@@ -498,7 +599,7 @@ pub fn find_mixin_conflicts_buffers(jars: &[(&str, &[u8])]) -> Result<Vec<MixinC
         let mut cursor = Cursor::new(bytes);
         let mut manager = ZipManager::from_reader(&mut cursor)?;
 
-        for injection in mixin_injections_impl(&mut manager)?.items {
+        for injection in mixin_injections_impl(&mut manager, true)?.items {
             entries.push((label.to_owned(), injection));
         }
     }
@@ -618,20 +719,11 @@ pub(crate) fn references_server_classes<R: Read + Seek>(
             continue;
         }
 
-        let file = manager.open_file(&entry.name)?;
-        let mut bytes = Vec::new();
-        let read = file
-            .take((MAX_CLASS_SIZE as u64) + 1)
-            .read_to_end(&mut bytes)
-            .map_err(Error::Io)?;
-        if read > MAX_CLASS_SIZE {
+        let Some(bytes) = read_class_bytes(manager, &entry.name, entry.size)? else {
             continue;
-        }
+        };
 
-        if bytes
-            .windows(SERVER_CLASS_NEEDLE.len())
-            .any(|window| window == SERVER_CLASS_NEEDLE)
-        {
+        if has_needle(&bytes, SERVER_CLASS_NEEDLE) {
             return Ok(true);
         }
     }
@@ -649,25 +741,16 @@ fn scan_archive_mod_side<R: Read + Seek>(
             continue;
         }
 
-        let file = manager.open_file(&entry.name)?;
-        let mut bytes = Vec::new();
-        let read = file
-            .take((MAX_CLASS_SIZE as u64) + 1)
-            .read_to_end(&mut bytes)
-            .map_err(Error::Io)?;
-        if read > MAX_CLASS_SIZE {
+        let Some(bytes) = read_class_bytes(manager, &entry.name, entry.size)? else {
             continue;
-        }
+        };
 
         // Skip classes that have no relevant annotation descriptor at all.
-        let has_needle = MOD_NEEDLES
-            .iter()
-            .any(|needle| bytes.windows(needle.len()).any(|w| w == *needle));
-        if !has_needle {
+        if !has_any_needle(&bytes, &MOD_NEEDLES) {
             continue;
         }
 
-        let Ok(Ok((_, cf))) = panic::catch_unwind(|| parse_classfile(&bytes)) else {
+        let Ok(cf) = parse_guarded(&mut parse_full_class, &bytes) else {
             continue;
         };
 
@@ -790,8 +873,19 @@ fn extract_class_mod_side(cf: &ClassFile) -> Option<Side> {
     Some(Side::Both)
 }
 
-fn mixins_impl<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<ClassScan<MixinEntry>> {
-    scan_jar(manager, "", &mut extract_mixin_targets)
+fn mixins_impl<R: Read + Seek>(
+    manager: &mut ZipManager<R>,
+    prefilter: bool,
+) -> Result<ClassScan<MixinEntry>> {
+    let needles: &[&[u8]] = if prefilter { &MIXIN_NEEDLES } else { &[] };
+
+    scan_jar(
+        manager,
+        "",
+        needles,
+        &mut parse_full_class,
+        &mut extract_mixin_targets,
+    )
 }
 
 fn extract_mixin_targets(cf: &ClassFile, class_name: &str) -> Vec<MixinEntry> {
@@ -880,8 +974,17 @@ fn collect_mixin_targets(
 
 fn mixin_injections_impl<R: Read + Seek>(
     manager: &mut ZipManager<R>,
+    prefilter: bool,
 ) -> Result<ClassScan<MixinInjection>> {
-    scan_jar(manager, "", &mut extract_mixin_injections)
+    let needles: &[&[u8]] = if prefilter { &MIXIN_NEEDLES } else { &[] };
+
+    scan_jar(
+        manager,
+        "",
+        needles,
+        &mut parse_full_class,
+        &mut extract_mixin_injections,
+    )
 }
 
 fn extract_mixin_injections(cf: &ClassFile, class_name: &str) -> Vec<MixinInjection> {
@@ -1091,10 +1194,240 @@ fn is_class_entry(name: &str) -> bool {
 
 const MAX_CLASS_SIZE: usize = 32 * 1024 * 1024;
 
-/// Whether a class entry was parsed or deliberately skipped.
-enum ClassParse {
-    Parsed(ClassFile),
-    Skipped(String),
+/// Annotation descriptor that starts every Sponge mixin class.
+const MIXIN_NEEDLES: [&[u8]; 1] = [b"Lorg/spongepowered/asm/mixin/Mixin;"];
+
+/// Whether `haystack` contains `needle`.
+fn has_needle(haystack: &[u8], needle: &[u8]) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+
+    let Some(last_start) = haystack.len().checked_sub(needle.len()) else {
+        return false;
+    };
+
+    let mut offset = 0;
+    while offset <= last_start {
+        let Some(position) = haystack[offset..=last_start]
+            .iter()
+            .position(|byte| *byte == needle[0])
+        else {
+            return false;
+        };
+
+        let start = offset + position;
+        if haystack[start..].starts_with(needle) {
+            return true;
+        }
+
+        offset = start + 1;
+    }
+
+    false
+}
+
+/// Whether `haystack` contains at least one of `needles`.
+///
+/// Used as a byte-level pre-filter: a class that lacks every needle cannot
+/// produce a match, so parsing it would only cost time.
+fn has_any_needle(haystack: &[u8], needles: &[&[u8]]) -> bool {
+    needles.iter().any(|needle| has_needle(haystack, needle))
+}
+
+/// The class header fields the `classes` listing reports.
+struct ClassHeader {
+    major_version: u16,
+    minor_version: u16,
+    access_flags: ClassAccessFlags,
+}
+
+/// Cursor over raw class bytes that fails instead of panicking on short input.
+struct ClassReader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl<'a> ClassReader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, offset: 0 }
+    }
+
+    fn take(&mut self, length: usize) -> StdResult<&'a [u8], String> {
+        let end = self
+            .offset
+            .checked_add(length)
+            .ok_or_else(truncated_class)?;
+        let slice = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or_else(truncated_class)?;
+        self.offset = end;
+
+        Ok(slice)
+    }
+
+    fn u8(&mut self) -> StdResult<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn u16(&mut self) -> StdResult<u16, String> {
+        let bytes = self.take(2)?;
+
+        Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
+    }
+
+    fn u32(&mut self) -> StdResult<u32, String> {
+        let bytes = self.take(4)?;
+
+        Ok(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    }
+}
+
+fn truncated_class() -> String {
+    String::from("class file is truncated")
+}
+
+/// Skip a field or method: access flags, name and descriptor indexes, then its
+/// attribute table.
+fn skip_member(reader: &mut ClassReader<'_>) -> StdResult<(), String> {
+    reader.take(6)?;
+
+    skip_attributes(reader)
+}
+
+/// Skip an attribute table without decoding any attribute body.
+fn skip_attributes(reader: &mut ClassReader<'_>) -> StdResult<(), String> {
+    let count = reader.u16()?;
+
+    for _ in 0..count {
+        // Attribute name index, then a 4-byte body length the parser skips.
+        reader.take(2)?;
+        let length =
+            usize::try_from(reader.u32()?).map_err(|_| String::from("attribute is too large"))?;
+        reader.take(length)?;
+    }
+
+    Ok(())
+}
+
+/// Parse only the class header: versions and access flags.
+///
+/// The constant pool, members and attributes are walked for length only. That
+/// validates the same structure `parse_classfile` does without decoding names
+/// or copying attribute bodies, which is most of the cost of a full parse.
+fn parse_class_header(bytes: &[u8]) -> StdResult<ClassHeader, String> {
+    let mut reader = ClassReader::new(bytes);
+
+    if reader.take(4)? != [0xca, 0xfe, 0xba, 0xbe] {
+        return Err(String::from("missing 0xCAFEBABE magic number"));
+    }
+
+    let minor_version = reader.u16()?;
+    let major_version = reader.u16()?;
+
+    // Long and Double occupy two constant-pool slots.
+    let pool_count = u32::from(reader.u16()?);
+    let mut index = 1u32;
+    while index < pool_count {
+        let slots = match reader.u8()? {
+            1 => {
+                let length = usize::from(reader.u16()?);
+                reader.take(length)?;
+                1
+            }
+            5 | 6 => {
+                reader.take(8)?;
+                2
+            }
+            7 | 8 | 16 | 19 | 20 => {
+                reader.take(2)?;
+                1
+            }
+            3 | 4 | 9 | 10 | 11 | 12 | 17 | 18 => {
+                reader.take(4)?;
+                1
+            }
+            15 => {
+                reader.take(3)?;
+                1
+            }
+            other => return Err(format!("unknown constant pool tag {other}")),
+        };
+        index += slots;
+    }
+
+    let access_flags = ClassAccessFlags::from_bits_truncate(reader.u16()?);
+
+    // this_class and super_class.
+    reader.take(4)?;
+
+    let interfaces = reader.u16()?;
+    reader.take(usize::from(interfaces) * 2)?;
+
+    let fields = reader.u16()?;
+    for _ in 0..fields {
+        skip_member(&mut reader)?;
+    }
+
+    let methods = reader.u16()?;
+    for _ in 0..methods {
+        skip_member(&mut reader)?;
+    }
+
+    skip_attributes(&mut reader)?;
+
+    Ok(ClassHeader {
+        major_version,
+        minor_version,
+        access_flags,
+    })
+}
+
+fn parse_full_class(bytes: &[u8]) -> StdResult<ClassFile, String> {
+    parse_classfile(bytes)
+        .map(|(_, class_file)| class_file)
+        .map_err(|error| error.to_string())
+}
+
+/// Run a parser, turning a panic into a skip reason instead of aborting the
+/// whole archive.
+fn parse_guarded<P>(
+    parse: &mut impl FnMut(&[u8]) -> StdResult<P, String>,
+    bytes: &[u8],
+) -> StdResult<P, String> {
+    match panic::catch_unwind(AssertUnwindSafe(|| parse(bytes))) {
+        Ok(result) => result,
+        Err(payload) => Err(format!(
+            "class parser panicked: {}",
+            panic_message(payload.as_ref())
+        )),
+    }
+}
+
+/// Read one class entry, returning `None` when it is larger than
+/// [`MAX_CLASS_SIZE`].
+fn read_class_bytes<R: Read + Seek>(
+    manager: &mut ZipManager<R>,
+    name: &str,
+    size: u64,
+) -> Result<Option<Vec<u8>>> {
+    let capacity = usize::try_from(size)
+        .unwrap_or(MAX_CLASS_SIZE)
+        .min(MAX_CLASS_SIZE);
+    let mut bytes = Vec::with_capacity(capacity);
+
+    let file = manager.open_file(name)?;
+    let read = file
+        .take((MAX_CLASS_SIZE as u64) + 1)
+        .read_to_end(&mut bytes)
+        .map_err(Error::Io)?;
+
+    if read > MAX_CLASS_SIZE {
+        return Ok(None);
+    }
+
+    Ok(Some(bytes))
 }
 
 /// Scan every `.class` entry in `manager` and in the jars embedded in it,
@@ -1103,19 +1436,26 @@ enum ClassParse {
 ///
 /// A class found in an embedded jar is labeled `<jar>!/<entry>` so it stays
 /// traceable to the artifact that ships it.
-fn scan_jar<R, T, F>(
+fn scan_jar<R, P, T>(
     manager: &mut ZipManager<R>,
     prefix: &str,
-    collect: &mut F,
+    needles: &[&[u8]],
+    parse: &mut impl FnMut(&[u8]) -> StdResult<P, String>,
+    collect: &mut impl FnMut(&P, &str) -> Vec<T>,
 ) -> Result<ClassScan<T>>
 where
     R: Read + Seek,
-    F: FnMut(&ClassFile, &str) -> Vec<T>,
 {
-    let mut scan = scan_entries(manager, prefix, collect)?;
+    let mut scan = scan_entries(manager, prefix, needles, parse, collect)?;
 
     visit_embedded(manager, |path, nested| {
-        let embedded = scan_entries(nested, &format!("{prefix}{path}!/"), collect)?;
+        let embedded = scan_entries(
+            nested,
+            &format!("{prefix}{path}!/"),
+            needles,
+            parse,
+            collect,
+        )?;
         scan.items.extend(embedded.items);
         scan.skipped.extend(embedded.skipped);
 
@@ -1126,14 +1466,15 @@ where
 }
 
 /// Scan the `.class` entries of a single archive level.
-fn scan_entries<R, T, F>(
+fn scan_entries<R, P, T>(
     manager: &mut ZipManager<R>,
     prefix: &str,
-    collect: &mut F,
+    needles: &[&[u8]],
+    parse: &mut impl FnMut(&[u8]) -> StdResult<P, String>,
+    collect: &mut impl FnMut(&P, &str) -> Vec<T>,
 ) -> Result<ClassScan<T>>
 where
     R: Read + Seek,
-    F: FnMut(&ClassFile, &str) -> Vec<T>,
 {
     let entries = manager.entries()?;
     let mut items = Vec::new();
@@ -1146,9 +1487,21 @@ where
 
         let label = format!("{prefix}{}", entry.name);
 
-        match parse_class_in_jar(manager, &entry.name)? {
-            ClassParse::Parsed(cf) => items.extend(collect(&cf, &label)),
-            ClassParse::Skipped(reason) => skipped.push(SkippedClass {
+        let Some(bytes) = read_class_bytes(manager, &entry.name, entry.size)? else {
+            skipped.push(SkippedClass {
+                name: label,
+                reason: format!("exceeds the maximum class size of {MAX_CLASS_SIZE} bytes"),
+            });
+            continue;
+        };
+
+        if !needles.is_empty() && !has_any_needle(&bytes, needles) {
+            continue;
+        }
+
+        match parse_guarded(parse, &bytes) {
+            Ok(parsed) => items.extend(collect(&parsed, &label)),
+            Err(reason) => skipped.push(SkippedClass {
                 name: label,
                 reason,
             }),
@@ -1156,32 +1509,6 @@ where
     }
 
     Ok(ClassScan { items, skipped })
-}
-
-fn parse_class_in_jar<R: Read + Seek>(
-    manager: &mut ZipManager<R>,
-    name: &str,
-) -> Result<ClassParse> {
-    let file = manager.open_file(name)?;
-    let mut bytes = Vec::new();
-    let read = file
-        .take((MAX_CLASS_SIZE as u64) + 1)
-        .read_to_end(&mut bytes)
-        .map_err(Error::Io)?;
-    if read > MAX_CLASS_SIZE {
-        return Ok(ClassParse::Skipped(format!(
-            "exceeds the maximum class size of {MAX_CLASS_SIZE} bytes"
-        )));
-    }
-
-    match panic::catch_unwind(|| parse_classfile(&bytes)) {
-        Ok(Ok((_, cf))) => Ok(ClassParse::Parsed(cf)),
-        Ok(Err(err)) => Ok(ClassParse::Skipped(err.to_string())),
-        Err(payload) => Ok(ClassParse::Skipped(format!(
-            "class parser panicked: {}",
-            panic_message(payload.as_ref())
-        ))),
-    }
 }
 
 /// Best-effort text from a caught panic payload.
@@ -1443,12 +1770,26 @@ mod tests {
     #[test]
     fn grep_and_mixins_report_the_same_skips() {
         let mut cursor = Cursor::new(mixed_jar());
-        let grep = scan_grep_reader(&mut cursor, "java/lang/Object").unwrap();
+        let grep = scan_grep_complete_reader(&mut cursor, "java/lang/Object").unwrap();
         assert_eq!(grep.skipped.len(), 1);
 
         let mut cursor = Cursor::new(mixed_jar());
-        let mixins = scan_mixins_reader(&mut cursor).unwrap();
+        let mixins = scan_mixins_complete_reader(&mut cursor).unwrap();
         assert_eq!(mixins.skipped.len(), 1);
+    }
+
+    #[test]
+    fn prefilters_skip_classes_that_cannot_match() {
+        let mut cursor = Cursor::new(mixed_jar());
+        let grep = scan_grep_reader(&mut cursor, "java/lang/Object").unwrap();
+
+        // The broken entry does not contain the pattern, so it is not a
+        // candidate and is not reported as a parse failure.
+        assert!(grep.skipped.is_empty());
+
+        let mut cursor = Cursor::new(mixed_jar());
+        let mixins = scan_mixins_reader(&mut cursor).unwrap();
+        assert!(mixins.skipped.is_empty());
     }
 
     #[test]
@@ -1619,5 +1960,120 @@ mod tests {
         ];
 
         assert!(group_mixin_conflicts(&entries).is_empty());
+    }
+
+    /// A `Long` occupies two constant-pool slots, so the entry after it is #3.
+    fn class_with_two_slot_constant() -> Vec<u8> {
+        vec![
+            0xca, 0xfe, 0xba, 0xbe, // magic
+            0x00, 0x00, // minor version
+            0x00, 0x34, // major version (Java 8)
+            0x00, 0x05, // constant pool count
+            0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, // Long #1
+            0x01, 0x00, 0x01, b'A', // Utf8 "A" #3
+            0x07, 0x00, 0x03, // Class #4
+            0x00, 0x31, // access flags: public | final | super
+            0x00, 0x04, // this class
+            0x00, 0x00, // super class
+            0x00, 0x00, // interfaces
+            0x00, 0x00, // fields
+            0x00, 0x00, // methods
+            0x00, 0x00, // attributes
+        ]
+    }
+
+    /// Every constant-pool tag that carries a fixed-size payload.
+    fn class_with_numeric_constants() -> Vec<u8> {
+        vec![
+            0xca, 0xfe, 0xba, 0xbe, // magic
+            0x00, 0x00, // minor version
+            0x00, 0x34, // major version (Java 8)
+            0x00, 0x07, // constant pool count
+            0x01, 0x00, 0x01, b'A', // Utf8 "A" #1
+            0x03, 0x00, 0x00, 0x00, 0x2a, // Integer #2
+            0x04, 0x3f, 0x80, 0x00, 0x00, // Float #3
+            0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2a, // Double #4
+            0x07, 0x00, 0x01, // Class #6
+            0x00, 0x21, // access flags: public | super
+            0x00, 0x06, // this class
+            0x00, 0x00, // super class
+            0x00, 0x00, // interfaces
+            0x00, 0x00, // fields
+            0x00, 0x00, // methods
+            0x00, 0x00, // attributes
+        ]
+    }
+
+    /// A method whose attribute body has to be skipped by its declared length.
+    fn class_with_method_attribute() -> Vec<u8> {
+        vec![
+            0xca, 0xfe, 0xba, 0xbe, // magic
+            0x00, 0x00, // minor version
+            0x00, 0x34, // major version (Java 8)
+            0x00, 0x06, // constant pool count
+            0x01, 0x00, 0x01, b'A', // Utf8 "A" #1
+            0x07, 0x00, 0x01, // Class #2
+            0x01, 0x00, 0x01, b'm', // Utf8 "m" #3
+            0x01, 0x00, 0x03, b'(', b')', b'V', // Utf8 "()V" #4
+            0x01, 0x00, 0x04, b'C', b'o', b'd', b'e', // Utf8 "Code" #5
+            0x00, 0x21, // access flags: public | super
+            0x00, 0x02, // this class
+            0x00, 0x00, // super class
+            0x00, 0x00, // interfaces
+            0x00, 0x00, // fields
+            0x00, 0x01, // methods
+            0x00, 0x01, // method access flags: public
+            0x00, 0x03, // name index
+            0x00, 0x04, // descriptor index
+            0x00, 0x01, // attribute count
+            0x00, 0x05, // "Code"
+            0x00, 0x00, 0x00, 0x02, // body length
+            0x00, 0x00, // body
+            0x00, 0x00, // class attributes
+        ]
+    }
+
+    #[test]
+    fn header_parse_matches_the_full_parser() {
+        let two_slot = class_with_two_slot_constant();
+        let numeric = class_with_numeric_constants();
+        let attributed = class_with_method_attribute();
+
+        for bytes in [
+            VALID_CLASS,
+            two_slot.as_slice(),
+            numeric.as_slice(),
+            attributed.as_slice(),
+        ] {
+            let (_, full) = parse_classfile(bytes).unwrap();
+            let header = parse_class_header(bytes).unwrap();
+
+            assert_eq!(header.major_version, full.major_version);
+            assert_eq!(header.minor_version, full.minor_version);
+            assert_eq!(header.access_flags, full.access_flags);
+        }
+    }
+
+    #[test]
+    fn header_parse_rejects_truncated_and_unknown_constant_pool() {
+        let truncated = &VALID_CLASS[..10];
+        assert!(parse_class_header(truncated).is_err());
+        assert!(parse_classfile(truncated).is_err());
+
+        let mut bad_tag = VALID_CLASS.to_vec();
+        bad_tag[10] = 0xEE;
+        assert!(parse_class_header(&bad_tag).is_err());
+        assert!(parse_classfile(&bad_tag).is_err());
+    }
+
+    #[test]
+    fn needle_search_handles_edges() {
+        assert!(has_needle(b"abcdef", b"cd"));
+        assert!(has_needle(b"abc", b"abc"));
+        assert!(!has_needle(b"abc", b"abcd"));
+        assert!(!has_needle(b"", b"a"));
+        assert!(has_needle(b"abc", b""));
+        assert!(!has_needle(b"aaac", b"aab"));
+        assert!(has_needle(b"aaab", b"aab"));
     }
 }

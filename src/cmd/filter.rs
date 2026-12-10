@@ -9,7 +9,7 @@ use clap::Args as ClapArgs;
 use serde::Serialize;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, glob_match};
+use crate::cmd::{ScanArgs, Source, collect_sources, glob_match, map_parallel};
 use crate::core::detect_mod_type::ModType;
 use crate::core::graph::{DependencyGraph, GraphBuilder, JarFeatures, ModNode};
 use crate::core::side::Side;
@@ -210,19 +210,30 @@ pub fn run(args: &Args) -> Result<()> {
         )));
     }
 
+    let include_entries = !args.entry.is_empty();
+    let nodes = map_parallel(&sources, |source| match source {
+        Source::Path(path) => GraphBuilder::node_from_path(path, include_entries),
+        Source::Archive(_) => Err(Error::Usage(String::from(
+            "filter needs JAR paths; it cannot select from a piped archive",
+        ))),
+    });
+
     let mut builder = GraphBuilder::new();
-    builder.include_entries(!args.entry.is_empty());
+    builder.include_entries(include_entries);
 
     let mut failed = false;
     let mut node_paths = Vec::new();
 
-    for source in &sources {
+    for (source, node) in sources.iter().zip(nodes) {
         let Source::Path(path) = source else {
             continue;
         };
 
-        match builder.add_path(path) {
-            Ok(()) => node_paths.push(path.clone()),
+        match node {
+            Ok(node) => {
+                builder.push(node);
+                node_paths.push(path.clone());
+            }
             Err(e) => {
                 ui::file_error(&source.label(), &e);
                 failed = true;
@@ -674,10 +685,11 @@ fn collect_mixin_overlaps(
     paths: &[PathBuf],
     failed: &mut bool,
 ) -> BTreeMap<usize, BTreeSet<String>> {
+    let scans = map_parallel(paths, |path| classfile::scan_mixins(path));
     let mut labelled = Vec::new();
 
-    for (index, path) in paths.iter().enumerate() {
-        match classfile::scan_mixins(path) {
+    for (index, (path, scan)) in paths.iter().zip(scans).enumerate() {
+        match scan {
             Ok(scan) => {
                 for entry in scan.items {
                     labelled.push((graph.nodes()[index].file.clone(), entry));

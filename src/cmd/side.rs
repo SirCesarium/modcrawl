@@ -7,7 +7,7 @@ use clap::Args as ClapArgs;
 use serde::Serialize;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::side::{Side, SideReport, side_report, side_report_reader};
 use crate::error::{Error, Result};
 use crate::ui;
@@ -50,8 +50,10 @@ pub fn run(args: &Args) -> Result<()> {
     let mut rows = Vec::new();
     let mut failed = false;
 
-    for source in &sources {
-        match classify_source(source) {
+    let reports = map_parallel(&sources, classify_source);
+
+    for (source, report) in sources.iter().zip(reports) {
+        match report {
             Ok(report) => {
                 if args.json {
                     entries.push(Entry {

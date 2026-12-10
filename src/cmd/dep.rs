@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::dep;
 use crate::error::{Error, Result};
 use crate::ui;
@@ -49,13 +49,14 @@ pub fn run(args: &Args) -> Result<()> {
     let mut reports = Vec::new();
     let mut failed = false;
 
-    for source in &sources {
-        let report = match source {
-            Source::Path(path) => dep::analyze(path, args.include_jar_in_jar),
-            Source::Archive(data) => {
-                dep::analyze_reader(&mut Cursor::new(data.as_slice()), args.include_jar_in_jar)
-            }
-        };
+    let analyses = map_parallel(&sources, |source| match source {
+        Source::Path(path) => dep::analyze(path, args.include_jar_in_jar),
+        Source::Archive(data) => {
+            dep::analyze_reader(&mut Cursor::new(data.as_slice()), args.include_jar_in_jar)
+        }
+    });
+
+    for (source, report) in sources.iter().zip(analyses) {
         let report = match report {
             Ok(r) => r,
             Err(e) => {

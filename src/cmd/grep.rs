@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile;
 use crate::error::{Error, Result};
 use crate::ui;
@@ -70,13 +70,20 @@ pub fn run(args: &Args) -> Result<()> {
     let mut skipped = 0usize;
     let mut failed = false;
 
-    for source in &sources {
-        let scan = match source {
-            Source::Path(path) => classfile::scan_grep(path, &args.pattern),
-            Source::Archive(data) => {
-                classfile::scan_grep_reader(&mut Cursor::new(data.as_slice()), &args.pattern)
-            }
-        };
+    // `--strict` must see every class file, so it gives up the byte-level
+    // pre-filter that makes the default scan fast.
+    let scans = map_parallel(&sources, |source| match source {
+        Source::Path(path) if args.strict => classfile::scan_grep_complete(path, &args.pattern),
+        Source::Path(path) => classfile::scan_grep(path, &args.pattern),
+        Source::Archive(data) if args.strict => {
+            classfile::scan_grep_complete_reader(&mut Cursor::new(data.as_slice()), &args.pattern)
+        }
+        Source::Archive(data) => {
+            classfile::scan_grep_reader(&mut Cursor::new(data.as_slice()), &args.pattern)
+        }
+    });
+
+    for (source, scan) in sources.iter().zip(scans) {
         let scan = match scan {
             Ok(scan) => scan,
             Err(e) => {

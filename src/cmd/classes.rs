@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources};
+use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile;
 use crate::error::{Error, Result};
 use crate::ui;
@@ -49,13 +49,12 @@ pub fn run(args: &Args) -> Result<()> {
     let mut skipped = 0usize;
     let mut failed = false;
 
-    for source in &sources {
-        let scan = match source {
-            Source::Path(path) => classfile::scan_classes(path),
-            Source::Archive(data) => {
-                classfile::scan_classes_reader(&mut Cursor::new(data.as_slice()))
-            }
-        };
+    let scans = map_parallel(&sources, |source| match source {
+        Source::Path(path) => classfile::scan_classes(path),
+        Source::Archive(data) => classfile::scan_classes_reader(&mut Cursor::new(data.as_slice())),
+    });
+
+    for (source, scan) in sources.iter().zip(scans) {
         let scan = match scan {
             Ok(scan) => scan,
             Err(e) => {
