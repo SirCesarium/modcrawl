@@ -175,7 +175,7 @@ export const createPortalLogo = ({
 	let active = false;
 	let elapsed = 0;
 	let absorbed = false;
-	const clock = new THREE.Clock();
+	const timer = new THREE.Timer();
 	let animationTime = 0;
 	let loopRunning = false;
 	let visible = true;
@@ -220,7 +220,9 @@ export const createPortalLogo = ({
 	};
 
 	const animate = (): void => {
-		const delta = Math.min(clock.getDelta(), 0.05);
+		timer.update();
+
+		const delta = Math.min(timer.getDelta(), 0.05);
 
 		if (active) elapsed += delta;
 		if (active || logo.portalMaterial.opacity > 0) animationTime += delta;
@@ -331,7 +333,7 @@ export const createPortalLogo = ({
 		if (!visible || loopRunning) return;
 
 		loopRunning = true;
-		clock.start();
+		timer.reset();
 		renderer.setAnimationLoop(animate);
 	};
 
@@ -390,9 +392,17 @@ export const createPortalLogo = ({
 		if (container.matches(':hover')) onEnter();
 	}
 
+	// The renderer reallocates its drawing buffer on every size change, which
+	// stutters while the window is being dragged.
+	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 	const observer = new ResizeObserver(() => {
-		resize();
-		startLoop();
+		if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+
+		resizeTimer = setTimeout(() => {
+			resizeTimer = undefined;
+			resize();
+			startLoop();
+		}, 120);
 	});
 
 	const visibility = new IntersectionObserver(([entry]) => {
@@ -415,6 +425,7 @@ export const createPortalLogo = ({
 			container.removeEventListener('pointerleave', onLeave);
 			container.removeEventListener('pointerdown', onPress);
 			clearTimeout(introTimer);
+			clearTimeout(resizeTimer);
 			observer.disconnect();
 			visibility.disconnect();
 			stopLoop();

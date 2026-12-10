@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { createPortalLogo } from '../logo/scene';
+	import { fade } from 'svelte/transition';
+	import { supportsWebGl2 } from '../logo/webgl';
 
 	interface Props {
 		class?: string;
@@ -21,16 +22,37 @@
 	let fallback = $state(false);
 
 	onMount(() => {
-		const portal = createPortalLogo({
-			canvas,
-			container,
-			onReady: () => (ready = true),
-			onAbsorb: () => (converted = true),
-			onReset: () => (converted = false),
-			onUnsupported: () => (fallback = true)
-		});
+		if (!supportsWebGl2()) {
+			fallback = true;
+			return;
+		}
 
-		return portal.destroy;
+		let cancelled = false;
+		let portal: { destroy: () => void } | undefined;
+
+		// Three.js is the largest chunk on the page; importing it after mount keeps
+		// it out of the module graph that has to parse before the first paint.
+		import('../logo/scene')
+			.then(({ createPortalLogo }) => {
+				if (cancelled) return;
+
+				portal = createPortalLogo({
+					canvas,
+					container,
+					onReady: () => (ready = true),
+					onAbsorb: () => (converted = true),
+					onReset: () => (converted = false),
+					onUnsupported: () => (fallback = true)
+				});
+			})
+			.catch(() => {
+				if (!cancelled) fallback = true;
+			});
+
+		return () => {
+			cancelled = true;
+			portal?.destroy();
+		};
 	});
 </script>
 
@@ -39,9 +61,9 @@
 		<div bind:this={container} class="relative size-full">
 			<canvas
 				bind:this={canvas}
-				class="block size-full transition-opacity duration-700 ease-out {ready
-					? 'opacity-100'
-					: 'opacity-0'}"
+				class="block size-full origin-center transition-[opacity,transform] duration-1200 ease-out {ready
+					? 'translate-y-0 scale-100 opacity-100'
+					: 'translate-y-2 scale-90 opacity-0'}"
 			></canvas>
 
 			{#if fallback}
@@ -49,7 +71,8 @@
 					src="/icons/modcrawl.png"
 					alt=""
 					draggable="false"
-					class="absolute inset-0 block size-full [image-rendering:pixelated]"
+					in:fade={{ duration: 500 }}
+					class="pointer-events-none absolute inset-0 block size-full [image-rendering:pixelated]"
 				/>
 			{/if}
 		</div>

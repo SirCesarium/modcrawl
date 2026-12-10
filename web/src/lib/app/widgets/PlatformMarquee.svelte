@@ -70,6 +70,8 @@
 				alt=""
 				width="28"
 				height="28"
+				loading="lazy"
+				decoding="async"
 				class="h-7 w-auto max-w-14 shrink-0 object-contain"
 			/>
 		{/if}

@@ -157,6 +157,18 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 		draw(0);
 	};
 
+	// Reallocating the backing store and rebuilding the stars on every resize
+	// event makes dragging the window feel choppy.
+	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+	const scheduleResize = () => {
+		if (resizeTimer !== undefined) clearTimeout(resizeTimer);
+
+		resizeTimer = setTimeout(() => {
+			resizeTimer = undefined;
+			resize();
+		}, 120);
+	};
+
 	const tick = (time: number) => {
 		if (!running) return;
 
@@ -214,7 +226,7 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 
 	accentListeners.add(onAccentChange);
 	resize();
-	window.addEventListener('resize', resize);
+	window.addEventListener('resize', scheduleResize);
 	window.addEventListener('visibilitychange', onVisibility);
 	motion.addEventListener('change', syncMotion);
 	syncMotion();
@@ -222,8 +234,9 @@ export function createStarfield(canvas: HTMLCanvasElement): { destroy: () => voi
 	return {
 		destroy: () => {
 			stop();
+			clearTimeout(resizeTimer);
 			accentListeners.delete(onAccentChange);
-			window.removeEventListener('resize', resize);
+			window.removeEventListener('resize', scheduleResize);
 			window.removeEventListener('visibilitychange', onVisibility);
 			motion.removeEventListener('change', syncMotion);
 		}
