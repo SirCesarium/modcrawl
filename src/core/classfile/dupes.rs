@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::Serialize;
 use zipcrawl::ZipManager;
 
-use super::is_class_entry;
+use super::scan::is_class_entry;
 use crate::core::embedded::visit_embedded;
 use crate::error::Result;
 
