@@ -1,6 +1,39 @@
 @import 'tailwindcss';
 @import './prism-modcrawl.css';
 
+/* Self-hosted so the font stylesheet is not a third-party render-blocking request. */
+@font-face {
+	font-family: 'Figtree';
+	font-style: normal;
+	font-weight: 400 600;
+	font-display: swap;
+	src: url('/fonts/figtree.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'JetBrains Mono';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/jetbrains-mono.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Silkscreen';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/silkscreen-400.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Silkscreen';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url('/fonts/silkscreen-700.woff2') format('woff2');
+}
+
 @property --ambient-r {
 	syntax: '<number>';
 	inherits: true;
