@@ -337,4 +337,52 @@ mod tests {
 
         fs::remove_file(&path).unwrap();
     }
+
+    /// `DupEntry` has no `PartialEq`, so compare the data both forms produce.
+    fn shape(entries: Vec<DupEntry>) -> Vec<(String, Vec<String>)> {
+        entries
+            .into_iter()
+            .map(|entry| (entry.class_name, entry.files))
+            .collect()
+    }
+
+    #[test]
+    fn merging_per_archive_matches_one_serial_pass() {
+        let shared_a = jar(&[
+            ("com/example/Shared.class", FAKE_CLASS),
+            ("com/example/OnlyInA.class", FAKE_CLASS),
+        ]);
+        let shared_b = jar(&[("com/example/Shared.class", FAKE_CLASS)]);
+        let text_only = jar(&[("README.txt", FAKE_CLASS)]);
+        let nested = jar(&[("com/example/Shared.class", FAKE_CLASS)]);
+        let outer = jar(&[
+            ("com/example/Outer.class", FAKE_CLASS),
+            ("META-INF/jarjar/inner.jar", &nested),
+        ]);
+
+        let inputs = [
+            ("a.jar", shared_a.as_slice()),
+            ("b.jar", shared_b.as_slice()),
+            ("text.jar", text_only.as_slice()),
+            ("outer.jar", outer.as_slice()),
+            ("a.jar", shared_a.as_slice()),
+        ];
+
+        let serial = shape(find_duplicates_buffers(&inputs).unwrap());
+        assert!(
+            serial.iter().any(|(class_name, files)| {
+                class_name == "com/example/Shared.class" && files.len() == 3
+            }),
+            "the corpus must produce a shared class: {serial:?}"
+        );
+
+        let mut merged = ClassIndex::default();
+        for (label, bytes) in inputs {
+            let mut one = ClassIndex::default();
+            one.add_buffer(label, bytes).unwrap();
+            merged.merge(one);
+        }
+
+        assert_eq!(shape(merged.into_duplicates()), serial);
+    }
 }

@@ -160,13 +160,13 @@ pub(super) fn parse_full_class(bytes: &[u8]) -> StdResult<ClassFile, String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use java_class_rs::parse_classfile;
 
     use crate::core::classfile::fixtures::{
-        VALID_CLASS, class_with_method_attribute, class_with_numeric_constants,
-        class_with_two_slot_constant,
+        VALID_CLASS, class_with_every_constant_tag, class_with_method_attribute,
+        class_with_numeric_constants, class_with_two_slot_constant,
     };
 
     use super::parse_class_header;
@@ -176,12 +176,14 @@ mod tests {
         let two_slot = class_with_two_slot_constant();
         let numeric = class_with_numeric_constants();
         let attributed = class_with_method_attribute();
+        let every_tag = class_with_every_constant_tag();
 
         for bytes in [
             VALID_CLASS,
             two_slot.as_slice(),
             numeric.as_slice(),
             attributed.as_slice(),
+            every_tag.as_slice(),
         ] {
             let (_, full) = parse_classfile(bytes).unwrap();
             let header = parse_class_header(bytes).unwrap();
@@ -189,6 +191,48 @@ mod tests {
             assert_eq!(header.major_version, full.major_version);
             assert_eq!(header.minor_version, full.minor_version);
             assert_eq!(header.access_flags, full.access_flags);
+        }
+    }
+
+    /// The header parser skips attribute bodies by length, so it must never
+    /// accept less than the full parser or disagree on a mutated class.
+    fn assert_parsers_agree(bytes: &[u8]) {
+        let Ok((_, full)) = parse_classfile(bytes) else {
+            return;
+        };
+
+        let header = parse_class_header(bytes)
+            .expect("the full parser accepted a class the header parser rejects");
+
+        assert_eq!(header.major_version, full.major_version);
+        assert_eq!(header.minor_version, full.minor_version);
+        assert_eq!(header.access_flags, full.access_flags);
+    }
+
+    #[test]
+    fn header_parse_agrees_on_every_truncation() {
+        let every_tag = class_with_every_constant_tag();
+        let attributed = class_with_method_attribute();
+
+        for bytes in [VALID_CLASS, every_tag.as_slice(), attributed.as_slice()] {
+            for end in 0..=bytes.len() {
+                assert_parsers_agree(&bytes[..end]);
+            }
+        }
+    }
+
+    #[test]
+    fn header_parse_agrees_on_every_single_byte_mutation() {
+        let every_tag = class_with_every_constant_tag();
+        let attributed = class_with_method_attribute();
+
+        for bytes in [VALID_CLASS, every_tag.as_slice(), attributed.as_slice()] {
+            for index in 0..bytes.len() {
+                let mut mutated = bytes.to_vec();
+                mutated[index] ^= 0xFF;
+
+                assert_parsers_agree(&mutated);
+            }
         }
     }
 

@@ -198,9 +198,69 @@ fn search_constant_pool(cf: &ClassFile, class_name: &str, pattern: &str) -> Vec<
 mod tests {
     use std::io::Cursor;
 
-    use crate::core::classfile::fixtures::{class_with_methodref, jar};
+    use crate::core::classfile::fixtures::{BROKEN_CLASS, VALID_CLASS, class_with_methodref, jar};
 
-    use super::scan_grep_reader;
+    use super::{GrepMatch, scan_grep_complete_reader, scan_grep_reader};
+
+    fn values(items: &[GrepMatch]) -> Vec<(&str, &str, &str)> {
+        items
+            .iter()
+            .map(|item| {
+                (
+                    item.class_file.as_str(),
+                    item.pool_tag.as_str(),
+                    item.value.as_str(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn prefiltered_scan_agrees_with_the_complete_scan() {
+        let method_ref = class_with_methodref();
+        let archive = jar(&[
+            ("a/B.class", method_ref.as_slice()),
+            ("com/example/Valid.class", VALID_CLASS),
+            ("com/example/Broken.class", BROKEN_CLASS),
+        ]);
+
+        // Separators, empty input, text that is not ASCII, and patterns that
+        // only exist after a ref is assembled.
+        let patterns = [
+            "",
+            "a/B",
+            "a/B.c",
+            "B.c:()V",
+            "c:()V",
+            "()V",
+            ".",
+            ":",
+            "java/lang",
+            "missing",
+            "not a class",
+            "ñ",
+            "😀",
+        ];
+
+        for pattern in patterns {
+            let mut fast = Cursor::new(archive.clone());
+            let fast = scan_grep_reader(&mut fast, pattern).unwrap();
+
+            let mut complete = Cursor::new(archive.clone());
+            let complete = scan_grep_complete_reader(&mut complete, pattern).unwrap();
+
+            assert_eq!(
+                values(&fast.items),
+                values(&complete.items),
+                "pattern {pattern:?} diverged"
+            );
+        }
+
+        // Guard against an empty corpus satisfying the comparison above.
+        let mut probe = Cursor::new(archive);
+        let probe = scan_grep_reader(&mut probe, "a/B.c").unwrap();
+        assert_eq!(values(&probe.items).len(), 1);
+    }
 
     #[test]
     fn grep_prefilter_keeps_matches_that_span_reference_parts() {
