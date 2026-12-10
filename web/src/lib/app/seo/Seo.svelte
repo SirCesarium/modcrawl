@@ -69,9 +69,9 @@
 	<meta name="twitter:description" content={description} />
 	<meta name="twitter:image" content={imageUrl} />
 	<meta name="twitter:image:alt" content={imageAlt} />
-
-	{#if jsonLd}
-		<!-- eslint-disable-next-line svelte/no-at-html-tags -- static JSON-LD, escaped for the script context -->
-		{@html jsonLd}
-	{/if}
 </svelte:head>
+
+{#if jsonLd}
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- static JSON-LD, escaped for the script context -->
+	{@html jsonLd}
+{/if}

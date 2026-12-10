@@ -1,5 +1,9 @@
 import Prism from 'prismjs';
 import type { GrammarValue } from 'prismjs';
+
+// The Code component highlights at render time. Prism's automatic DOM pass
+// rewrites the already-highlighted markup before Svelte finishes hydrating.
+Prism.manual = true;
 import 'prismjs/components/prism-bash';
 import 'prismjs/components/prism-java';
 import 'prismjs/components/prism-javascript';
