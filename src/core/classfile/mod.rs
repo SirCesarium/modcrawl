@@ -1793,6 +1793,22 @@ mod tests {
     }
 
     #[test]
+    fn grep_prefilter_keeps_matches_that_span_reference_parts() {
+        let bytes = class_with_methodref();
+        let jar = jar(&[("a/B.class", bytes.as_slice())]);
+
+        // A ref is compared as `class.name:descriptor`, so these patterns only
+        // exist after the scan joins the constant-pool entries.
+        for pattern in ["a/B.c", "c:()V"] {
+            let mut cursor = Cursor::new(jar.clone());
+            let scan = scan_grep_reader(&mut cursor, pattern).unwrap();
+
+            assert_eq!(scan.items.len(), 1, "pattern {pattern:?} should match");
+            assert_eq!(scan.items[0].pool_tag, "MethodRef");
+        }
+    }
+
+    #[test]
     fn group_mixin_overlaps_returns_targets_in_multiple_jars() {
         let entries = vec![
             (
@@ -2030,6 +2046,32 @@ mod tests {
             0x00, 0x00, 0x00, 0x02, // body length
             0x00, 0x00, // body
             0x00, 0x00, // class attributes
+        ]
+    }
+
+    /// A class with one `Methodref` to `a/B.c:()V`.
+    fn class_with_methodref() -> Vec<u8> {
+        vec![
+            0xca, 0xfe, 0xba, 0xbe, // magic
+            0x00, 0x00, // minor version
+            0x00, 0x34, // major version (Java 8)
+            0x00, 0x09, // constant pool count
+            0x01, 0x00, 0x03, b'a', b'/', b'B', // Utf8 "a/B" #1
+            0x07, 0x00, 0x01, // Class #2
+            0x01, 0x00, 0x10, b'j', b'a', b'v', b'a', b'/', b'l', b'a', b'n', b'g', b'/', b'O',
+            b'b', b'j', b'e', b'c', b't', // Utf8 "java/lang/Object" #3
+            0x07, 0x00, 0x03, // Class #4
+            0x01, 0x00, 0x01, b'c', // Utf8 "c" #5
+            0x01, 0x00, 0x03, b'(', b')', b'V', // Utf8 "()V" #6
+            0x0c, 0x00, 0x05, 0x00, 0x06, // NameAndType #7
+            0x0a, 0x00, 0x02, 0x00, 0x07, // Methodref #8
+            0x00, 0x21, // access flags: public | super
+            0x00, 0x02, // this class
+            0x00, 0x04, // super class
+            0x00, 0x00, // interfaces
+            0x00, 0x00, // fields
+            0x00, 0x00, // methods
+            0x00, 0x00, // attributes
         ]
     }
 
