@@ -30,10 +30,7 @@ Analyze **Minecraft mods and plugins** to find out which loader they belong to, 
 
 <div align="center">
 
-<picture>
-  <source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/metadata-mobile.png">
-  <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/metadata.png" alt="modcrawl metadata output for a mod with id, version, authors, side and dependencies">
-</picture>
+<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/metadata-mobile.png" alt="modcrawl metadata output for a mod with id, version, authors, side and dependencies">
 
 </div>
 
@@ -56,10 +53,7 @@ for inputs, scanning options and exit codes.
 
 <div align="center">
 
-<picture>
-  <source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/sides-mobile.png">
-  <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/sides.png" alt="modcrawl filter listing mods by side and disabling client-only JARs">
-</picture>
+<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/sides-mobile.png" alt="modcrawl filter listing mods by side and disabling client-only JARs">
 
 </div>
 
@@ -112,10 +106,7 @@ cargo install --path .
 
 <div align="center">
 
-<picture>
-  <source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/library-mobile.png">
-  <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/library.png" alt="modcrawl used from the CLI, as a Rust crate, or as a WebAssembly package on npm">
-</picture>
+<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/library-mobile.png" alt="modcrawl used from the CLI, as a Rust crate, or as a WebAssembly package on npm">
 
 </div>
 
@@ -172,10 +163,7 @@ See the [TypeScript guide](https://modcrawl.github.io/docs/typescript) and the
 
 <div align="center">
 
-<picture>
-  <source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/crashes-mobile.png">
-  <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/crashes.png" alt="modcrawl grep tracing a crash log class back to the JAR that ships it">
-</picture>
+<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/crashes-mobile.png" alt="modcrawl grep tracing a crash log class back to the JAR that ships it">
 
 </div>
 
