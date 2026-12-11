@@ -104,13 +104,13 @@ cargo install --path .
 | Bungee                 | Plugins |
 | Velocity               | Plugins |
 
+## Library usage
+
 <div align="center">
 
 <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/library-mobile.png" alt="modcrawl used from the CLI, as a Rust crate, or as a WebAssembly package on npm">
 
 </div>
-
-## Library usage
 
 ### Rust
 
