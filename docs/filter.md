@@ -8,7 +8,7 @@ topics:
   - "Sides"
   - "Dependencies"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-11 UTC-4"
 ---
 
 `filter` selects JARs by what they are, what they ship, or how they relate to
@@ -16,6 +16,20 @@ each other. It prints the matches, prints only their paths, or runs a command
 once per match. It combines the work of [`loader`](/docs/loader),
 [`side`](/docs/side), and [`dep`](/docs/dep) so a mixed directory can be
 organized or cleaned with one pass.
+
+> [!WARNING]
+> The `--side` predicate relies on `side`, a heuristic, **not a guarantee**.
+> `both` usually means "not proven one-sided", not "runs on both sides", and
+> most server-side mods land there. `client` is high-confidence but can still
+> be wrong for a mod that runs on both sides; `server` is rare. It is right
+> _most of the time_, but prefer a reversible step: use **`mv` instead of
+> `rm`** with `--exec` so you can undo a bad match.
+>
+> **Cross-check with [Modrinth](https://modrinth.com)**, where authors publish
+> the loader and environment; it can improve accuracy. Treat that data as a
+> hint too, because some authors mark Fabric mods as NeoForge when they only
+> work through [Sinytra Connector](https://connector.sinytra.org/), or declare
+> the wrong side.
 
 ## Usage
 

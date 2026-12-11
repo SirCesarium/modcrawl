@@ -7,6 +7,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { mdsvex, escapeSvelte } from 'mdsvex';
 import { highlightCode } from './src/lib/app/components/prism.ts';
+import { remarkAlerts } from './src/lib/app/docs/remark-alerts.ts';
 
 const docsLayoutPath = fileURLToPath(
 	new URL('./src/lib/app/docs/DocsMarkdownLayout.svelte', import.meta.url)
@@ -69,6 +70,7 @@ export default defineConfig({
 				mdsvex({
 					extensions: ['.md'],
 					layout: docsLayoutPath,
+					remarkPlugins: [remarkAlerts],
 					highlight: {
 						highlighter(code, lang) {
 							const language = (lang || 'text').toLowerCase();

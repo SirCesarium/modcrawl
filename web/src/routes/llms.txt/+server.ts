@@ -10,7 +10,9 @@ const summary =
 
 const intro = `modcrawl is built for modpackers and server admins. It works with Fabric, Quilt, Forge, NeoForge, Paper, Folia, Spigot, Bukkit and Velocity, and the same engine powers the CLI, Rust crate, npm package and WASM module.
 
-Every command accepts files, directories or standard input, and every command supports \`--json\` for machine-readable output.`;
+Every command accepts files, directories or standard input, and every command supports \`--json\` for machine-readable output.
+
+For more information, read the full documentation at ${canonicalUrl('/llms-full.txt')}. It concatenates every documentation page as plain Markdown.`;
 
 const install = `## Install
 
@@ -80,6 +82,53 @@ modcrawl filter mods/ --orphans-of sodium --include-target
 
 \`filter\` never deletes or moves a file by itself. It only runs the command passed after \`--exec\`, once per match.`;
 
+const filtering = `## Filter
+
+\`modcrawl filter <path>\` keeps the JARs that match every active predicate and prints a table, paths or JSON, or runs a command once per match. It combines loader detection, side classification and dependency analysis in one pass, so a mixed directory can be organized or cleaned without separate tools. With no predicate it selects every JAR.
+
+\`\`\`sh
+modcrawl filter mods/ --loader fabric --side client
+modcrawl filter mods/ --side client --exec mv -v -- {} {}.disabled
+modcrawl filter mods/ --orphans-of sodium --include-target --paths
+\`\`\`
+
+Repeating a flag ORs its values; different flags combine with AND.
+
+| Predicate | Keeps JARs that |
+| --- | --- |
+| \`--loader <LOADER>\` | have one of these loaders (repeatable): \`fabric\`, \`quilt\`, \`forge\`, \`forge_legacy\`, \`neoforge\`, \`bukkit\`, \`paper\`, \`bungee\`, \`velocity\`, \`unknown\`. |
+| \`--side <SIDE>\` | are \`client\`, \`server\`, \`both\` or \`unknown\`. Repeatable. |
+| \`--id <ID>\` | declare \`ID\` as their own mod or plugin id. Repeatable. |
+| \`--author <TEXT>\` | have an author whose name contains \`TEXT\`, case-insensitively. Repeatable. |
+| \`--entry <GLOB>\` | contain an outer archive entry matching \`GLOB\`. Repeatable. |
+| \`--has-mixins\` | ship a \`*.mixins.json\`, including inside an embedded JAR. |
+| \`--has-jij\` | embed another JAR (alias \`--has-jar-in-jar\`). |
+| \`--has-datapack\` | contain a \`data/\` payload. |
+| \`--has-resourcepack\` | contain an \`assets/\` payload. |
+| \`--has-access-widener\` | ship or declare an access widener. |
+| \`--has-services\` | declare \`META-INF/services\` providers. |
+| \`--has-native\` | ship a native library. |
+| \`--depends-on <ID>\` | depend on \`ID\`. Repeatable. |
+| \`--dependency-of <ID>\` | be a dependency of \`ID\`. Repeatable; \`ID\` must be in the scanned set. |
+| \`--transitive\` | follow the chain for \`--depends-on\` or \`--dependency-of\`. |
+| \`--orphans-of <ID>\` | become orphaned if \`ID\` were removed. Repeatable; \`ID\` must be in the scanned set. |
+| \`--include-target\` | add the \`--orphans-of\` target to the result. |
+| \`--include-optional\` | count optional, recommended and suggested dependencies as edges. |
+| \`--missing-deps\` | have required dependencies outside the scanned set. |
+| \`--incompatible\` | be one side of a declared incompatibility. |
+| \`--duplicate-id\` | declare an id shared with another JAR of the same loader. |
+| \`--mixin-overlap\` | share a mixin target with another JAR. |
+
+| Output | Prints |
+| --- | --- |
+| (none) | A table with the matched file, loader, side and match reasons. |
+| \`--paths\` | One matched path per line. |
+| \`-0, --print0\` | NUL-terminated paths for \`xargs -0\`. |
+| \`--json\` | An array with \`file\`, \`type\`, \`side\`, \`ids\` and \`matches\`. |
+| \`--exec <COMMAND>\` | Runs a command once per match. \`{}\` is replaced by the path; the path is appended when no argument contains \`{}\`. Everything after \`--exec\` belongs to the command, and no shell is used. |
+
+\`filter\` reads JAR paths, not an archive on standard input.`;
+
 const packages = [
 	{ name: 'GitHub', url: site.repository, description: 'Source code, releases and issue tracker.' },
 	{ name: 'crates.io', url: site.crates, description: 'The Rust crate.' },
@@ -117,6 +166,8 @@ export const GET: RequestHandler = async () => {
 		usage,
 		'',
 		tasks,
+		'',
+		filtering,
 		'',
 		'## Full documentation',
 		'',
