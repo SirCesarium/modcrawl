@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/banner.png" alt="Modcrawl banner" />
+<picture>
+  <source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/banner-mobile.png">
+  <img src="https://raw.githubusercontent.com/SirCesarium/modcrawl/main/web/static/readme/banner.png" alt="Modcrawl banner">
+</picture>
 
 [![Website](https://img.shields.io/badge/docs-modcrawl.github.io-d8b4fe?style=flat-square)](https://modcrawl.github.io)
 [![Crates.io](https://img.shields.io/crates/v/modcrawl?style=flat-square)](https://crates.io/crates/modcrawl)
