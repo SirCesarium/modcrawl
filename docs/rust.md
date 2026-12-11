@@ -251,8 +251,8 @@ JSON shapes match the CLI's `--json` output.
 | `MissingDep`        | A required dependency absent from the graph. | `file`, `id`, `version_range`.                                           |
 | `DuplicateId`       | An id declared by several JARs.              | `id`, `loader`, `files`.                                                 |
 | `IncompatiblePair`  | A declared incompatibility that is present.  | `file`, `target`, `id`.                                                  |
-| `DupEntry`          | A class found in several JARs.               | `class_name`, `files`.                                                   |
-| `ConflictEntry`     | A pair of JARs and their shared classes.     | `file_a`, `file_b`, `classes`.                                           |
+| `DupEntry`          | A class found in several JARs.               | `class_name`, `files`, `differs`.                                        |
+| `ConflictEntry`     | A pair of JARs and their shared classes.     | `file_a`, `file_b`, `classes`, `differing_classes`.                      |
 
 Public enums and report structs are `#[non_exhaustive]`: match them with a
 wildcard arm, and build the ones you need with their constructors

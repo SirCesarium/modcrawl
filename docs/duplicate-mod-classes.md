@@ -1,18 +1,18 @@
 ---
 title: "Find duplicate classes"
 seoTitle: "Find duplicate Minecraft mod classes"
-description: "Find duplicate classes between Minecraft mods and plugins to diagnose classpath collisions, embedded JAR conflicts and startup crashes."
+description: "Find duplicate classes between Minecraft mods and plugins, separate byte-identical copies from divergent ones, and decide which collisions matter."
 topics:
   - "CLI"
   - "Class files"
 section: "Guides"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-11 UTC-4"
 ---
 
-Two mods that ship the same class create a classpath collision. Which copy the
-game loads depends on order, so the same modpack can work on one machine and
-crash on another. `modcrawl dupes` finds those classes across a folder,
-including classes hidden inside nested JARs.
+Two mods that ship the same class create a collision. Which copy the game loads
+can depend on order, so behavior may change between machines or versions.
+`modcrawl dupes` finds those classes across a folder, including classes hidden
+inside nested JARs, and reports whether the copies are byte-identical or differ.
 
 ## Find the collisions
 
@@ -20,19 +20,29 @@ including classes hidden inside nested JARs.
 modcrawl dupes mods/
 ```
 
-The default view groups by class name and lists every JAR that contains it. A
-class that appears in two unrelated mods is the interesting one. A class that
-appears in a mod and in its own embedded JAR is usually expected.
+The default view groups by file pair and shows how many classes each pair
+shares, plus how many of those differ:
 
-## Group the output by mod
+```text
+Shared classes by file pair
 
-When there are many matches, group them by JAR instead:
+Classes with different bytes: 55 of 442.
+
+FILES                                SHARED  DIFFER  E.G.
+mods/a.jar  <->  mods/b.jar           442      55    com/example/Shared.class, ...
+```
+
+A pair with `DIFFER 0` is hidden unless you pass `--all`; identical copies do
+not change behavior.
+
+## Group the output by class
 
 ```bash
 modcrawl dupes mods/ --by-class
 ```
 
-This makes it easier to see which mod is the common source of the collisions.
+This lists each class whose copies differ and every JAR that contains it, so
+you can see which mods are involved without reading pair by pair.
 
 ## Confirm before deleting a JAR
 
@@ -44,14 +54,29 @@ modcrawl dep mods/example-mod.jar
 modcrawl dep mods/other-mod.jar
 ```
 
-If both declare the same library at different versions, the collision is a real
-conflict. If one JAR only bundles it for convenience, removing the bundled copy
-is not possible without rebuilding the mod, so keep the newer mod and look for
-an update.
+If both declare the same library at different versions, the collision is worth
+investigating. If one JAR only bundles it for convenience, removing the bundled
+copy is not possible without rebuilding the mod, so keep the newer mod and look
+for an update.
 
 ## What counts as a duplicate
 
-`dupes` compares `.class` entries by path inside the archive. Resources, assets
-and metadata files are ignored, because they overlap constantly and rarely
-cause the crash. Use [`classes`](/docs/classes) when you need the full class
-list for one JAR, or [`grep`](/docs/grep) to trace a specific reference.
+`dupes` compares `.class` entries by path inside the archive, then compares the
+entry size and CRC32 from the ZIP directory. Resources, assets and metadata
+files are ignored, because they overlap constantly and rarely cause crashes. Use
+[`classes`](/docs/classes) when you need the full class list for one JAR, or
+[`grep`](/docs/grep) to trace a specific reference.
+
+## What duplicates do not tell you
+
+A duplicate class does not prove that two mods cannot run together:
+
+- Identical copies are harmless to the JVM.
+- Divergent copies make load order matter, but many loaders pick one version of
+  a nested library and keep running.
+- Paper gives each plugin its own classloader, so copies across plugins do not
+  collide at all.
+
+Use the collision report to find the copies, then confirm the actual
+incompatibility with the logs, [`dep`](/docs/dep), and
+[`mixins`](/docs/mixins).

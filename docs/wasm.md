@@ -83,8 +83,9 @@ const conflicts = JSON.parse(dupes_json(names, jars, false));
 const byClass = JSON.parse(dupes_json(names, jars, true));
 ```
 
-`dupes_json` with `by_class = false` returns conflict pairs, like the CLI's
-default output. With `by_class = true` it returns one entry per duplicated class.
+`dupes_json` with `by_class = false` returns file pairs, like the CLI's default
+JSON: each pair carries `classes` and `differing_classes`. With `by_class = true`
+it returns one entry per duplicated class, with a `differs` flag.
 The arrays must have the same length; a mismatch throws.
 
 ## Errors

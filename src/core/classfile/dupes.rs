@@ -19,17 +19,34 @@ pub struct DupEntry {
     pub class_name: String,
     /// Labels of the JARs that contain the same class.
     pub files: Vec<String>,
+    /// Whether at least two holders store different bytes for this class.
+    pub differs: bool,
+    /// Content fingerprint per holder, parallel to `files`; not serialized.
+    #[serde(skip)]
+    pub(crate) fingerprints: Vec<Fingerprint>,
 }
 
 impl DupEntry {
     /// Creates an entry from a class name and the JARs that contain it.
+    ///
+    /// The entry starts as identical-only; [`ClassIndex`] fills the
+    /// fingerprint data when it assembles real results.
     #[must_use]
     pub fn new(class_name: impl Into<String>, files: Vec<String>) -> Self {
         Self {
             class_name: class_name.into(),
             files,
+            differs: false,
+            fingerprints: Vec::new(),
         }
     }
+}
+
+/// Size and CRC32 of one class entry, taken from the ZIP central directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fingerprint {
+    size: u64,
+    crc: u32,
 }
 
 /// A pair of JARs that share one or more classes, with the list of shared classes.
@@ -42,6 +59,8 @@ pub struct ConflictEntry {
     pub file_b: String,
     /// Classes shared by both JARs.
     pub classes: Vec<String>,
+    /// Number of shared classes whose bytes differ between the two JARs.
+    pub differing_classes: usize,
 }
 
 /// Group duplicate entries by conflicting JAR pair.
@@ -51,7 +70,7 @@ pub struct ConflictEntry {
 /// excluded.
 #[must_use]
 pub fn group_conflicts(entries: &[DupEntry]) -> Vec<ConflictEntry> {
-    let mut map: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+    let mut map: BTreeMap<(String, String), (Vec<String>, usize)> = BTreeMap::new();
 
     for entry in entries {
         for i in 0..entry.files.len() {
@@ -66,19 +85,25 @@ pub fn group_conflicts(entries: &[DupEntry]) -> Vec<ConflictEntry> {
                     continue;
                 }
 
-                map.entry((a, b))
-                    .or_default()
-                    .push(entry.class_name.clone());
+                let slot = map.entry((a, b)).or_default();
+                slot.0.push(entry.class_name.clone());
+
+                if entry.fingerprints.get(i) != entry.fingerprints.get(j) {
+                    slot.1 += 1;
+                }
             }
         }
     }
 
     map.into_iter()
-        .map(|((file_a, file_b), classes)| ConflictEntry {
-            file_a,
-            file_b,
-            classes,
-        })
+        .map(
+            |((file_a, file_b), (classes, differing_classes))| ConflictEntry {
+                file_a,
+                file_b,
+                classes,
+                differing_classes,
+            },
+        )
         .collect()
 }
 
@@ -88,7 +113,13 @@ pub fn group_conflicts(entries: &[DupEntry]) -> Vec<ConflictEntry> {
 /// individually and report which one failed instead of aborting the run.
 #[derive(Default)]
 pub(crate) struct ClassIndex {
-    classes: BTreeMap<String, Vec<String>>,
+    classes: BTreeMap<String, Vec<Holder>>,
+}
+
+/// One archive that holds a class, with the fingerprint from its central directory.
+struct Holder {
+    label: String,
+    fingerprint: Fingerprint,
 }
 
 impl ClassIndex {
@@ -140,9 +171,15 @@ impl ClassIndex {
 
         for entry in &entries {
             if is_class_entry(&entry.name) && !entry.is_dir {
-                let files = self.classes.entry(entry.name.clone()).or_default();
-                if !files.iter().any(|existing| existing == label) {
-                    files.push(label.to_string());
+                let holders = self.classes.entry(entry.name.clone()).or_default();
+                if !holders.iter().any(|holder| holder.label == label) {
+                    holders.push(Holder {
+                        label: label.to_string(),
+                        fingerprint: Fingerprint {
+                            size: entry.size,
+                            crc: entry.crc,
+                        },
+                    });
                 }
             }
         }
@@ -155,12 +192,12 @@ impl ClassIndex {
     /// Merging in input order keeps each class's holder list in the same order
     /// a single serial pass would produce.
     pub(crate) fn merge(&mut self, other: Self) {
-        for (class_name, files) in other.classes {
+        for (class_name, incoming) in other.classes {
             let known = self.classes.entry(class_name).or_default();
 
-            for file in files {
-                if !known.contains(&file) {
-                    known.push(file);
+            for holder in incoming {
+                if !known.iter().any(|existing| existing.label == holder.label) {
+                    known.push(holder);
                 }
             }
         }
@@ -170,10 +207,31 @@ impl ClassIndex {
     pub(crate) fn into_duplicates(self) -> Vec<DupEntry> {
         self.classes
             .into_iter()
-            .filter(|(_, files)| files.len() > 1)
-            .map(|(class_name, files)| DupEntry { class_name, files })
+            .filter(|(_, holders)| holders.len() > 1)
+            .map(|(class_name, holders)| {
+                let differs = has_differing_content(&holders);
+                let fingerprints = holders.iter().map(|holder| holder.fingerprint).collect();
+
+                DupEntry {
+                    class_name,
+                    files: holders.into_iter().map(|holder| holder.label).collect(),
+                    differs,
+                    fingerprints,
+                }
+            })
             .collect()
     }
+}
+
+/// Whether any holder stores a different size or CRC32 for the same class.
+fn has_differing_content(holders: &[Holder]) -> bool {
+    let Some(first) = holders.first() else {
+        return false;
+    };
+
+    holders
+        .iter()
+        .any(|holder| holder.fingerprint != first.fingerprint)
 }
 
 /// Find duplicate class entries across multiple JARs on disk.
@@ -222,6 +280,7 @@ mod tests {
     /// A valid class file header plus padding: `collect_classes` only inspects
     /// entry names, so the body is never parsed.
     const FAKE_CLASS: &[u8] = b"\xca\xfe\xba\xbe\x00\x00\x00\x34 padding";
+    const FAKE_CLASS_V2: &[u8] = b"\xca\xfe\xba\xbe\x00\x00\x00\x34 different";
 
     /// Build a JAR entirely in memory from `(entry name, contents)` pairs.
     fn jar(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -264,6 +323,47 @@ mod tests {
     #[test]
     fn buffers_empty_input_yields_no_dupes() {
         assert!(find_duplicates_buffers(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn byte_identical_copies_are_not_marked_as_differing() {
+        let a = jar(&[("com/example/Same.class", FAKE_CLASS)]);
+        let b = jar(&[("com/example/Same.class", FAKE_CLASS)]);
+
+        let entries = find_duplicates_buffers(&[("a.jar", &a), ("b.jar", &b)]).unwrap();
+
+        assert_eq!(entries.len(), 1);
+        assert!(!entries[0].differs);
+    }
+
+    #[test]
+    fn changed_copies_are_marked_as_differing() {
+        let a = jar(&[("com/example/Same.class", FAKE_CLASS)]);
+        let b = jar(&[("com/example/Same.class", FAKE_CLASS_V2)]);
+
+        let entries = find_duplicates_buffers(&[("a.jar", &a), ("b.jar", &b)]).unwrap();
+
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].differs);
+    }
+
+    #[test]
+    fn conflict_pairs_count_only_differing_classes() {
+        let a = jar(&[
+            ("com/example/Same.class", FAKE_CLASS),
+            ("com/example/Changed.class", FAKE_CLASS),
+        ]);
+        let b = jar(&[
+            ("com/example/Same.class", FAKE_CLASS),
+            ("com/example/Changed.class", FAKE_CLASS_V2),
+        ]);
+
+        let entries = find_duplicates_buffers(&[("a.jar", &a), ("b.jar", &b)]).unwrap();
+        let pairs = group_conflicts(&entries);
+
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].classes.len(), 2);
+        assert_eq!(pairs[0].differing_classes, 1);
     }
 
     #[test]

@@ -13,15 +13,16 @@ use crate::ui;
 
 /// Arguments for the `dupes` command.
 #[derive(ClapArgs)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
 
-    /// Group duplicates by class instead of by conflict pair.
+    /// Group duplicates by class instead of by file pair.
     #[arg(
         short = 'b',
         long,
-        help = "Group duplicates by class instead of by conflict pair"
+        help = "Group duplicates by class instead of by file pair"
     )]
     pub by_class: bool,
 
@@ -40,6 +41,14 @@ pub struct Args {
         help = "Output as JSON instead of human-readable text"
     )]
     pub json: bool,
+
+    /// Also list duplicates whose copies are byte-identical.
+    #[arg(
+        short = 'a',
+        long,
+        help = "Also list duplicates whose copies are byte-identical"
+    )]
+    pub all: bool,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -85,6 +94,7 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     let entries = index.into_duplicates();
+    let differing = entries.iter().filter(|entry| entry.differs).count();
 
     if args.json && args.count {
         let total_files: usize = entries
@@ -96,6 +106,7 @@ pub fn run(args: &Args) -> Result<()> {
             "{}",
             json!({
                 "total_duplicate_classes": entries.len(),
+                "differing_classes": differing,
                 "total_files_with_dupes": total_files,
             })
         );
@@ -109,9 +120,16 @@ pub fn run(args: &Args) -> Result<()> {
             .flat_map(|e| &e.files)
             .collect::<BTreeSet<_>>()
             .len();
+        let classes = if entries.len() == 1 {
+            "class"
+        } else {
+            "classes"
+        };
         println!(
-            "Found {} duplicate classes across {} JAR files.",
+            "Found {} duplicate {} ({} with different bytes) across {} JAR files.",
             entries.len(),
+            classes,
+            differing,
             total_files
         );
     } else if entries.is_empty() {
@@ -119,7 +137,7 @@ pub fn run(args: &Args) -> Result<()> {
             ui::no_results("No duplicate classes found.");
         }
     } else {
-        ui::render_dupes(&entries, args.by_class);
+        ui::render_dupes(&entries, args.by_class, args.all);
     }
 
     if failed {

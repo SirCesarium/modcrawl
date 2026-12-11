@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `dupes` compares class entry contents through the ZIP size and CRC32, hides
+  byte-identical copies by default, and reports how many shared classes differ
+  per file pair. `dupes --json` adds `differs` to class entries and
+  `differing_classes` to file pairs.
 - Scanning commands analyze JARs in parallel across the available cores while
   keeping output and error order identical to a serial run.
 - `classes` reads only the class header instead of decoding the whole file.
@@ -17,6 +21,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `dupes --all` lists duplicate classes whose copies are byte-identical.
 - `scripts/bench.sh` times the scanning commands against a directory of JARs.
 
 ## [1.0.0-rc.2] - 2026-12-08

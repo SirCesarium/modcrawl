@@ -224,10 +224,11 @@ pub fn mixin_overlaps_json(names: Vec<String>, jars: &js_sys::Array) -> StdResul
 ///
 /// `names` and `jars` are parallel arrays: `names[i]` labels `jars[i]`.
 ///
-/// When `by_class` is `false` (the default) the output is an array of conflict
-/// pairs `{file_a, file_b, classes}`, mirroring `dupes --json`.  When `true`
-/// the output is an array of `{class_name, files}` entries, mirroring
-/// `dupes --json --by-class`.
+/// When `by_class` is `false` (the default) the output is an array of file
+/// pairs `{file_a, file_b, classes, differing_classes}`, mirroring
+/// `dupes --json`.  When `true` the output is an array of
+/// `{class_name, files, differs}` entries, mirroring `dupes --json
+/// --by-class`.
 ///
 /// # Errors
 ///

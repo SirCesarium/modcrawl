@@ -108,10 +108,15 @@ fn duplicate_shapes() {
 
     let dupes_json = to_value(&dupes).expect("failed to serialize duplicates");
     let entry = &dupes_json.as_array().unwrap()[0];
-    assert_eq!(keys(entry), ["class_name", "files"]);
+    assert_eq!(keys(entry), ["class_name", "differs", "files"]);
+    assert_eq!(entry["differs"], false);
 
     let conflicts = group_conflicts(&dupes);
     let conflicts_json = to_value(&conflicts).expect("failed to serialize conflicts");
     let conflict = &conflicts_json.as_array().unwrap()[0];
-    assert_eq!(keys(conflict), ["classes", "file_a", "file_b"]);
+    assert_eq!(
+        keys(conflict),
+        ["classes", "differing_classes", "file_a", "file_b"]
+    );
+    assert_eq!(conflict["differing_classes"], 0);
 }

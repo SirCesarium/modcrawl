@@ -163,12 +163,14 @@ export interface MixinOverlap {
 export interface DupEntry {
   class_name: string;
   files: string[];
+  differs: boolean;
 }
 
 export interface ConflictEntry {
   file_a: string;
   file_b: string;
   classes: string[];
+  differing_classes: number;
 }
 ```
 

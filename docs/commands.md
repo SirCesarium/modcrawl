@@ -25,7 +25,7 @@ support `--json`.
 | [`classes`](/docs/classes)   | `c`, `cls`                  | Which classes does it ship, and which Java version do they target?                                   |
 | [`grep`](/docs/grep)         | `g`, `search`               | Which constant-pool entries contain this string?                                                     |
 | [`mixins`](/docs/mixins)     | `m`, `mixin`                | Which targets do its mixins touch, which overlap across JARs, and which inject into the same method? |
-| [`dupes`](/docs/dupes)       | `dp`, `duplicate`           | Which classes appear in more than one JAR?                                                           |
+| [`dupes`](/docs/dupes)       | `dp`, `duplicate`           | Which classes appear in more than one JAR, and which copies differ?                                  |
 
 ## Inputs
 
@@ -83,7 +83,9 @@ JARs keep their `<jar>!/<entry>` prefix.
 `grep --limit` only truncates the text output; `--json` returns every match.
 `mixins --overlaps --json` returns the overlap report instead of the per-JAR
 entries; `--pairs` and `--conflicts` replace it with their own reports.
-`dupes --count` wins over `--by-class`.
+`dupes --count` wins over `--by-class` and `--all`; with `--json` it prints a
+totals object. `dupes --all` only changes the text view; JSON otherwise includes
+every duplicate.
 
 Colors are stripped automatically when output is piped or redirected.
 

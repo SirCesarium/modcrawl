@@ -1,17 +1,17 @@
 ---
 title: "Duplicates"
 seoTitle: "Minecraft duplicate class finder"
-description: "Find duplicate classes across Minecraft mods and plugins to spot classpath collisions and JARs that ship the same class twice."
+description: "Find duplicate classes across Minecraft mods and plugins, and tell byte-identical copies from copies that differ."
 topics:
   - "CLI"
   - "Class files"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-11 UTC-4"
 ---
 
-`dupes` finds `.class` entries that appear in more than one JAR. It is meant for
-classpath conflicts: two mods shipping the same class, or a mod shipping a class
-that is already inside another mod's embedded JAR.
+`dupes` finds `.class` entries that appear in more than one JAR. It compares the
+size and CRC32 from each archive's ZIP directory, so it can tell a byte-identical
+copy from a copy that changed between versions.
 
 It also looks inside nested JARs, which is where most accidental collisions
 come from.
@@ -23,14 +23,16 @@ modcrawl dupes mods/*.jar
 modcrawl dupes mods/ --by-class
 modcrawl dupes mods/ --count
 modcrawl dupes mods/ --json
+modcrawl dupes mods/ --all
 ```
 
 ## Options
 
-| Option           | Meaning                                            |
-| ---------------- | -------------------------------------------------- |
-| `-b, --by-class` | Group by class instead of by conflicting JAR pair. |
-| `-c, --count`    | Print only the totals.                             |
+| Option           | Meaning                                                      |
+| ---------------- | ------------------------------------------------------------ |
+| `-b, --by-class` | Group by class instead of by file pair.                      |
+| `-c, --count`    | Print only the totals.                                       |
+| `-a, --all`      | Also list duplicates whose copies are byte-identical.        |
 
 `dupes` also accepts `-j, --json` and the scanning options shared by every
 command, but unlike the other commands it cannot read a JAR archive from
@@ -38,39 +40,63 @@ standard input; see [`commands`](/docs/commands).
 
 ## Reading the output
 
-By default, each row is a pair of JARs and the classes they share:
+By default, `dupes` hides copy-for-copy duplicates: two JARs that ship the same
+class with the same bytes do not need attention. Each row is a pair of JARs with
+the number of shared classes and how many of them differ:
 
 ```bash
 modcrawl dupes mods/*.jar
 ```
 
 ```text
-Classpath conflicts
+Shared classes by file pair
 
-FILES                                          SHARED CLASSES
-mods/foo.jar  <->  mods/bar.jar                com/example/Shared.class, com/example/Util.class
-mods/foo.jar  <->  mods/baz.jar                com/example/Shared.class
+Classes with different bytes: 10 of 197.
+
+FILES                                SHARED  DIFFER  E.G.
+mods/foo.jar  <->  mods/bar.jar       442      55    com/example/Shared.class, ...
 ```
 
-`--by-class` flips the grouping:
+`--by-class` flips the grouping and lists every class whose copies differ:
 
 ```text
 Duplicate classes
 
-CLASS                              FILES
-com/example/Shared.class           mods/foo.jar, mods/bar.jar, mods/baz.jar
-com/example/Util.class             mods/foo.jar, mods/bar.jar
+Classes with different bytes: 10 of 197.
+
+CLASS                       FILES                                      CONTENT
+com/example/Shared.class    mods/foo.jar, mods/bar.jar, mods/baz.jar   differs
 ```
+
+`--all` adds the byte-identical copies to either view. In the class view they
+are marked `identical`; in the pair view they appear with `DIFFER` set to `0`.
 
 `--count` prints one line:
 
 ```text
-Found 2 duplicate classes across 3 JAR files.
+Found 2 duplicate classes (1 with different bytes) across 3 JAR files.
 ```
 
-Without `--count` or `--json`, an empty report prints `No duplicate classes
-found.` on standard error and is not an error. With `--json` it is an empty
-array.
+When nothing is duplicated, the report prints `No duplicate classes found.` on
+standard error and is not an error. When duplicates exist but every copy is
+identical, it prints `No divergent copies: ...` unless `--all` is given. With
+`--json` an empty report is an empty array.
+
+`--json` always includes every duplicate: each class carries a `differs` flag
+with `--by-class`, and each pair carries `differing_classes` otherwise. `--all`
+only changes the text view.
+
+## What it means
+
+- **Byte-identical copies** are harmless to the JVM: whichever copy loads first
+  has the same contents as the other.
+- **Copies with different bytes** make load order matter. The game picks one
+  copy, and behavior can change between machines or versions.
+- Neither case proves that two mods or plugins cannot run together. Loaders
+  often resolve duplicate mod versions, and Paper isolates plugins in separate
+  classloaders. Treat `dupes` as a collision report, not a compatibility check.
+  Use [`dep`](/docs/dep) for declared dependencies and [`mixins`](/docs/mixins)
+  for mixin conflicts.
 
 ## Embedded JARs
 
@@ -83,17 +109,21 @@ mods/foo.jar!/META-INF/jars/library.jar
 
 ## JSON
 
-The default JSON is an array of conflict pairs:
+The default JSON is an array of file pairs:
 
 ```json
 [
   {
     "file_a": "mods/foo.jar",
     "file_b": "mods/bar.jar",
-    "classes": ["com/example/Shared.class", "com/example/Util.class"]
+    "classes": ["com/example/Shared.class", "com/example/Util.class"],
+    "differing_classes": 1
   }
 ]
 ```
+
+`differing_classes` counts the classes whose bytes differ between the two files.
+The full `classes` list is always present, even when every copy is identical.
 
 With `--by-class`, it is an array of classes and the JARs that contain them:
 
@@ -101,7 +131,8 @@ With `--by-class`, it is an array of classes and the JARs that contain them:
 [
   {
     "class_name": "com/example/Shared.class",
-    "files": ["mods/foo.jar", "mods/bar.jar", "mods/baz.jar"]
+    "files": ["mods/foo.jar", "mods/bar.jar", "mods/baz.jar"],
+    "differs": true
   }
 ]
 ```
@@ -109,10 +140,15 @@ With `--by-class`, it is an array of classes and the JARs that contain them:
 With `--count`, it is a compact object:
 
 ```json
-{ "total_duplicate_classes": 2, "total_files_with_dupes": 3 }
+{
+  "total_duplicate_classes": 2,
+  "differing_classes": 1,
+  "total_files_with_dupes": 3
+}
 ```
 
-`--count` wins when it is combined with `--by-class`.
+`--count` wins when it is combined with `--by-class` or `--all`. With `--json`
+it prints the totals object above.
 
 ## Related
 
