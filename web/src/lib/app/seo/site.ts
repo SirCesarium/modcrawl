@@ -8,9 +8,9 @@ export const site = {
 	docsDescription:
 		'Install modcrawl, learn what every command reports, and use the same engine from Rust, npm or WASM to inspect Minecraft mod and plugin JARs and get typed JSON.',
 	url: 'https://modcrawl.github.io',
-	updated: '2026-12-09 UTC-4',
+	updated: '2026-12-12 UTC-4',
 	// Keep in sync with the crate version in Cargo.toml.
-	version: '1.0.0-rc.2',
+	version: '1.0.0',
 	ogImage: '/og.png',
 	ogImageAlt: 'modcrawl, a Minecraft mod and plugin JAR analyzer',
 	feed: '/rss.xml',

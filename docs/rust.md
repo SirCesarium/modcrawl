@@ -25,7 +25,7 @@ command-line interface can turn it off:
 
 ```toml
 [dependencies]
-modcrawl = { version = "1.0.0-rc.2", default-features = false, features = ["classfile"] }
+modcrawl = { version = "1.0.0", default-features = false, features = ["classfile"] }
 ```
 
 Disabling default features also removes `classfile`; add it back when you need
@@ -254,9 +254,11 @@ JSON shapes match the CLI's `--json` output.
 | `DupEntry`          | A class found in several JARs.               | `class_name`, `files`, `differs`.                                        |
 | `ConflictEntry`     | A pair of JARs and their shared classes.     | `file_a`, `file_b`, `classes`, `differing_classes`.                      |
 
-Public enums and report structs are `#[non_exhaustive]`: match them with a
-wildcard arm, and build the ones you need with their constructors
-(`SideReport::new`, `MixinEntry::new`, `DupEntry::new`) or the analysis
+Public enums, loader metadata payloads, and report structs are
+`#[non_exhaustive]`: match them with a wildcard arm. Loader metadata derives
+`Deserialize`, so a custom `ModHandler` can deserialize its own format before
+wrapping it in `ModMetadata`. Report types also have constructors
+(`SideReport::new`, `MixinEntry::new`, `DupEntry::new`) or come from the analysis
 functions.
 
 `ModMetadata` is an enum with `Fabric`, `Quilt`, `ForgeLegacy`, `Forge`,
@@ -285,7 +287,7 @@ The `Error` type is `#[non_exhaustive]` and implements the standard library's
 | `Toml`                | TOML metadata could not be parsed.                                                               |
 | `Yaml`                | YAML metadata could not be parsed.                                                               |
 | `UnsupportedMetadata` | No supported metadata was found.                                                                 |
-| `Usage`               | An input violated a limit or an invocation rule.                                                 |
+| `Usage`               | The command was invoked with invalid arguments.                                                  |
 | `Failed`              | One or more inputs failed. Used by the CLI.                                                      |
 | `ClassFile`           | A class file could not be read or interpreted.                                                   |
 | `Parse`               | A class-file structure could not be parsed.                                                      |

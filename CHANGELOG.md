@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Changed
 
 - Long text output is paged only when stdout is a terminal. `--page` and
@@ -24,6 +26,8 @@ follows [Semantic Versioning](https://semver.org/).
 - `grep`, `mixins`, `mixins --overlaps`, `mixins --pairs`, and
   `mixins --conflicts` skip class files whose bytes cannot match. `--strict`
   still parses every class.
+- Loader metadata structs and enums are `#[non_exhaustive]`, so new fields and
+  variants can ship without a breaking change.
 
 ### Added
 
@@ -41,6 +45,16 @@ follows [Semantic Versioning](https://semver.org/).
 - Multi-JAR `mixins` output shows each JAR's full path instead of only its file
   name.
 - `classes` reports `No classes found.` for a valid JAR with no class entries.
+- `VersionRange` reports correct bounds for `<=` and combined constraints.
+  Alternative (`|`) and hyphen ranges keep only `raw`, as documented.
+- Quilt dependencies accept the `any` object form and parse `all` as a
+  conjunction instead of an alternative.
+- Human-readable output escapes terminal control characters from archive text.
+  `--json` still preserves the original data.
+- Metadata files over 10 MB are reported as input errors instead of CLI usage
+  errors.
+- Public rustdoc no longer links to a private type, and non-CLI builds compile
+  without warnings.
 
 ## [1.0.0-rc.2] - 2026-12-08
 
@@ -134,10 +148,11 @@ let mod_type = registry.detect(&["fabric.mod.json", "quilt.mod.json"]);
 ### Non-exhaustive types
 
 `ModMetadata`, `ModType`, `PluginType`, `ForgeModFormat`, `Side`, `SideReport`,
-the dependency types, and the class-file report types are `#[non_exhaustive]`.
-Add a wildcard arm when matching them, and construct the report types through
-their constructors or the analysis functions. The metadata payload structs stay
-constructible so external `ModHandler` implementations keep working.
+the dependency types, the loader metadata payloads, and the class-file report
+types are `#[non_exhaustive]`. Add a wildcard arm when matching them, and
+construct the report types through their constructors or the analysis
+functions. A custom `ModHandler` can deserialize a payload type from its own
+format with serde before returning it in `ModMetadata`.
 
 ### CLI
 
