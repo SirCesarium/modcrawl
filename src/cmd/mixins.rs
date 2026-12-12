@@ -82,8 +82,10 @@ pub fn run(args: &Args) -> Result<()> {
     // (jar_label, MixinEntry) pairs accumulated for overlap detection.
     let mut all_labelled: Vec<(String, classfile::MixinEntry)> = Vec::new();
     let mut all_entries = Vec::new();
+    let mut jars = Vec::new();
     let mut skipped = 0usize;
     let mut failed = false;
+    let mut printed_jar = false;
 
     let scans = map_parallel(&sources, |source| scan_mixins_source(args, source));
 
@@ -120,11 +122,16 @@ pub fn run(args: &Args) -> Result<()> {
 
         total_entries += entries.len();
 
-        if multi {
-            ui::file_header(&source.label());
-        }
-
         if args.quiet {
+            if multi {
+                if printed_jar {
+                    ui::file_separator();
+                }
+
+                ui::file_header(&source.label());
+                printed_jar = true;
+            }
+
             let mut seen: BTreeSet<&str> = BTreeSet::new();
             for e in &entries {
                 seen.insert(e.mixin_class.as_str());
@@ -134,43 +141,22 @@ pub fn run(args: &Args) -> Result<()> {
                 println!("{class_file}");
             }
         } else {
-            ui::render_mixins(&entries);
+            jars.push(ui::JarMixins {
+                label: source.label(),
+                mixins: entries,
+            });
         }
     }
 
     if args.overlaps {
-        let overlaps = group_mixin_overlaps(&all_labelled);
-
-        if args.pairs {
-            let pairs = group_mixin_pairs(&overlaps);
-
-            if args.json {
-                println!("{}", to_string_pretty(&pairs)?);
-            } else if args.quiet {
-                for pair in &pairs {
-                    println!(
-                        "{} <-> {}\t{}",
-                        pair.jar_a,
-                        pair.jar_b,
-                        pair.shared_targets.len()
-                    );
-                }
-            } else {
-                ui::render_mixin_pairs(&pairs);
-            }
-        } else if args.json {
-            println!("{}", to_string_pretty(&overlaps)?);
-        } else if args.quiet {
-            for o in &overlaps {
-                println!("{}", o.target);
-            }
-        } else {
-            ui::render_mixin_overlaps(&overlaps);
-        }
+        render_overlaps(args, &all_labelled)?;
     } else if args.json {
         println!("{}", to_string_pretty(&all_entries)?);
     } else if total_entries == 0 && !sources.is_empty() && !failed {
         ui::no_results("No mixins found.");
+    } else {
+        let page = ui::Page::all();
+        ui::render_mixins(&jars, &page);
     }
 
     if failed {
@@ -181,6 +167,42 @@ pub fn run(args: &Args) -> Result<()> {
         return Err(Error::ClassFile(format!(
             "{skipped} class file(s) could not be parsed"
         )));
+    }
+
+    Ok(())
+}
+
+/// Render `--overlaps`, optionally grouped by JAR pair.
+fn render_overlaps(args: &Args, labelled: &[(String, classfile::MixinEntry)]) -> Result<()> {
+    let overlaps = group_mixin_overlaps(labelled);
+
+    if args.pairs {
+        let pairs = group_mixin_pairs(&overlaps);
+
+        if args.json {
+            println!("{}", to_string_pretty(&pairs)?);
+        } else if args.quiet {
+            for pair in &pairs {
+                println!(
+                    "{} <-> {}\t{}",
+                    pair.jar_a,
+                    pair.jar_b,
+                    pair.shared_targets.len()
+                );
+            }
+        } else {
+            let page = ui::Page::all();
+            ui::render_mixin_pairs(&pairs, &page);
+        }
+    } else if args.json {
+        println!("{}", to_string_pretty(&overlaps)?);
+    } else if args.quiet {
+        for overlap in &overlaps {
+            println!("{}", overlap.target);
+        }
+    } else {
+        let page = ui::Page::all();
+        ui::render_mixin_overlaps(&overlaps, &page);
     }
 
     Ok(())
@@ -259,7 +281,8 @@ fn run_conflicts(args: &Args, sources: &[Source]) -> Result<()> {
             println!("{}#{}", conflict.target, conflict.method);
         }
     } else {
-        ui::render_mixin_conflicts(&conflicts);
+        let page = ui::Page::all();
+        ui::render_mixin_conflicts(&conflicts, &page);
     }
 
     if failed {

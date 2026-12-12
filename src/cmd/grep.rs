@@ -8,7 +8,7 @@ use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
 use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
-use crate::core::classfile;
+use crate::core::classfile::{self, GrepMatch};
 use crate::error::{Error, Result};
 use crate::ui;
 
@@ -37,7 +37,7 @@ pub struct Args {
     )]
     pub json: bool,
 
-    /// Show at most N matches per JAR; `--json` still returns every match.
+    /// Show at most N matches per JAR; --json still returns every match.
     #[arg(
         long,
         value_name = "N",
@@ -65,10 +65,12 @@ pub struct Args {
 pub fn run(args: &Args) -> Result<()> {
     let sources = collect_sources(&args.path, &args.scan.options())?;
     let multi = sources.len() > 1;
-    let mut total_matches = 0usize;
+    let mut total_found = 0usize;
     let mut all_matches = Vec::new();
+    let mut jars = Vec::new();
     let mut skipped = 0usize;
     let mut failed = false;
+    let mut printed_jar = false;
 
     // `--strict` must see every class file, so it gives up the byte-level
     // pre-filter that makes the default scan fast.
@@ -108,42 +110,46 @@ pub fn run(args: &Args) -> Result<()> {
             continue;
         }
 
-        total_matches += matches.len();
+        total_found += matches.len();
         let shown = args
             .limit
             .map_or(matches.len(), |limit| limit.min(matches.len()));
+        let hidden = matches.len() - shown;
 
-        if multi {
-            ui::file_header(&source.label());
-        }
+        if args.quiet {
+            print_quiet_matches(
+                &source.label(),
+                &matches,
+                shown,
+                hidden,
+                multi,
+                &mut printed_jar,
+            );
+        } else {
+            let mut matches = matches;
+            matches.truncate(shown);
 
-        if shown > 0 {
-            if args.quiet {
-                let mut seen: BTreeSet<&str> = BTreeSet::new();
-                for m in &matches[..shown] {
-                    seen.insert(m.class_file.as_str());
-                }
-
-                for class_file in seen {
-                    println!("{class_file}");
-                }
-            } else {
-                ui::render_grep(&matches[..shown]);
+            if !matches.is_empty() || hidden > 0 {
+                jars.push(ui::JarMatches {
+                    label: source.label(),
+                    matches,
+                    hidden,
+                });
             }
-        }
-
-        if shown < matches.len() {
-            ui::more_matches(matches.len() - shown);
         }
     }
 
     if args.json {
         println!("{}", to_string_pretty(&all_matches)?);
-    } else if total_matches == 0 && !sources.is_empty() && !failed {
+    } else if total_found == 0 && !sources.is_empty() && !failed {
         ui::no_results(&format!(
             "No matches found for pattern \"{}\".",
             args.pattern
         ));
+    } else if !args.quiet {
+        let page = ui::Page::all();
+
+        ui::render_grep(&jars, multi, &page);
     }
 
     if failed {
@@ -157,6 +163,38 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Print the class paths with matches for one JAR, capped by `--limit`.
+fn print_quiet_matches(
+    label: &str,
+    matches: &[GrepMatch],
+    shown: usize,
+    hidden: usize,
+    multi: bool,
+    printed_jar: &mut bool,
+) {
+    if multi {
+        if *printed_jar {
+            ui::file_separator();
+        }
+
+        ui::file_header(label);
+        *printed_jar = true;
+    }
+
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for m in &matches[..shown] {
+        seen.insert(m.class_file.as_str());
+    }
+
+    for class_file in seen {
+        println!("{class_file}");
+    }
+
+    if hidden > 0 {
+        ui::more_matches(hidden);
+    }
 }
 
 #[cfg(test)]

@@ -1,119 +1,176 @@
 //! `modcrawl dupes` — the duplicate-class tables.
 
-use anstream::println;
 use anstyle::Style;
 
 use super::lines::no_results;
-use super::style::{dim, paint};
-use super::table::{cell, print_table, styled_cell};
-use crate::core::classfile::{DupEntry, group_conflicts};
+use super::page::{Page, Section, render_table};
+use super::style::{AMBER, RED, bold, dim, muted, paint};
+use super::table::{Cell, cell, styled_cell, styled_right_cell};
+use super::text;
+use crate::core::classfile::{ConflictEntry, DupEntry, group_conflicts};
 
-/// How many class names to show as an example for one conflicting pair.
-const EXAMPLES: usize = 3;
-
-/// Render duplicates, grouped by class or by file pair.
+/// Render duplicates, grouped by file pair or by class.
 ///
-/// By default only classes whose bytes differ are shown; `all` includes the
+/// By default only pairs whose bytes differ are shown; `all` includes the
 /// byte-identical copies, which rarely need attention.
-pub(crate) fn render(entries: &[DupEntry], by_class: bool, all: bool) {
+pub(crate) fn render(entries: &[DupEntry], by_class: bool, all: bool, page: &Page) {
     if entries.is_empty() {
         no_results("No duplicate classes found.");
         return;
     }
 
-    let differing = entries.iter().filter(|entry| entry.differs).count();
+    if by_class {
+        render_by_class(entries, all, page);
+    } else {
+        render_pairs(entries, all, page);
+    }
+}
 
-    if differing == 0 && !all {
-        no_results(&format!(
-            "No divergent copies: all {} duplicate classes are byte-identical (use --all to list them).",
-            entries.len()
-        ));
+/// `CLASS / FILES / CONTENT` — one row per duplicated class.
+fn render_by_class(entries: &[DupEntry], all: bool, page: &Page) {
+    let shown: Vec<&DupEntry> = entries
+        .iter()
+        .filter(|entry| all || entry.differs)
+        .collect();
+
+    if shown.is_empty() {
+        print_hidden(entries);
         return;
     }
 
-    if by_class {
-        render_by_class(entries, all);
-    } else {
-        render_pairs(entries, all);
-    }
-}
+    let differing = entries.iter().filter(|entry| entry.differs).count();
+    let detail = format!(
+        "{}  ·  {differing} differ",
+        text::count_label(entries.len(), "class", "classes")
+    );
 
-/// Summary line shared by both views.
-fn summary(all: &[DupEntry]) -> String {
-    let differing = all.iter().filter(|entry| entry.differs).count();
-
-    format!(
-        "Classes with different bytes: {differing} of {}.",
-        all.len()
-    )
-}
-
-/// `CLASS / FILES` — one row per duplicated class.
-fn render_by_class(entries: &[DupEntry], all: bool) {
-    println!("{}", paint(Style::new().bold(), "Duplicate classes"));
-    println!();
-    println!("{}", paint(dim(), &summary(entries)));
-    println!();
-
-    let rows: Vec<_> = entries
+    let rows = shown
         .iter()
-        .filter(|entry| all || entry.differs)
-        .map(|d| {
+        .map(|entry| {
             vec![
-                cell(&d.class_name),
-                styled_cell(dim(), &d.files.join(", ")),
-                cell(if d.differs { "differs" } else { "identical" }),
+                cell(&entry.class_name),
+                styled_cell(dim(), &entry.files.join(", ")),
+                state_cell(entry.differs),
             ]
         })
         .collect();
 
-    print_table(&["CLASS", "FILES", "CONTENT"], &rows);
+    let section = Section {
+        separator: Vec::new(),
+        header: vec![title(&detail), String::new()],
+        rows,
+        footer: Vec::new(),
+    };
+
+    render_table(
+        &["CLASS", "FILES", "CONTENT"],
+        false,
+        &[section],
+        page,
+        "class",
+        "classes",
+    );
 }
 
-/// `FILES / SHARED / DIFFER` — one row per pair of JARs that share classes.
-fn render_pairs(entries: &[DupEntry], all: bool) {
-    let pairs: Vec<_> = group_conflicts(entries)
+/// `FILE A / FILE B / STATE / SHARED / DIFFER` — one row per pair, worst first.
+fn render_pairs(entries: &[DupEntry], all: bool, page: &Page) {
+    let mut pairs: Vec<ConflictEntry> = group_conflicts(entries)
         .into_iter()
         .filter(|pair| all || pair.differing_classes > 0)
         .collect();
 
     if pairs.is_empty() {
-        no_results("No duplicate classes found.");
+        print_hidden(entries);
         return;
     }
 
-    println!(
-        "{}",
-        paint(Style::new().bold(), "Shared classes by file pair")
-    );
-    println!();
-    println!("{}", paint(dim(), &summary(entries)));
-    println!();
+    pairs.sort_by(|a, b| {
+        b.differing_classes
+            .cmp(&a.differing_classes)
+            .then_with(|| b.classes.len().cmp(&a.classes.len()))
+            .then_with(|| a.file_a.cmp(&b.file_a))
+            .then_with(|| a.file_b.cmp(&b.file_b))
+    });
 
-    let rows: Vec<_> = pairs
+    let shared: usize = pairs.iter().map(|pair| pair.classes.len()).sum();
+    let differing: usize = pairs.iter().map(|pair| pair.differing_classes).sum();
+    let detail = format!(
+        "{}  ·  {shared} shared  ·  {differing} differ",
+        text::count_label(pairs.len(), "pair", "pairs")
+    );
+
+    let rows = pairs
         .iter()
-        .map(|e| {
+        .map(|pair| {
             vec![
-                cell(&format!("{}  <->  {}", e.file_a, e.file_b)),
-                cell(&e.classes.len().to_string()),
-                cell(&e.differing_classes.to_string()),
-                styled_cell(dim(), &examples(&e.classes)),
+                cell(&pair.file_a),
+                cell(&pair.file_b),
+                state_cell(pair.differing_classes > 0),
+                styled_right_cell(muted(), &pair.classes.len().to_string()),
+                styled_right_cell(
+                    differ_style(pair.differing_classes),
+                    &pair.differing_classes.to_string(),
+                ),
             ]
         })
         .collect();
 
-    print_table(&["FILES", "SHARED", "DIFFER", "E.G."], &rows);
+    let note = if all {
+        "IDENTICAL rows store the same bytes; they cannot conflict at runtime."
+    } else {
+        "Byte-identical pairs stay hidden until --all."
+    };
+
+    let section = Section {
+        separator: Vec::new(),
+        header: vec![title(&detail), String::new()],
+        rows,
+        footer: vec![String::new(), paint(dim(), note)],
+    };
+
+    render_table(
+        &["FILE A", "FILE B", "STATE", "SHARED", "DIFFER"],
+        false,
+        &[section],
+        page,
+        "pair",
+        "pairs",
+    );
 }
 
-/// First few class names, so a pair with hundreds of hits stays readable.
-fn examples(classes: &[String]) -> String {
-    let mut shown: Vec<&str> = classes.iter().take(EXAMPLES).map(String::as_str).collect();
+/// The report title with its counts.
+fn title(detail: &str) -> String {
+    format!(
+        "{}  {}",
+        paint(bold(AMBER), "DUPLICATE CLASSES"),
+        paint(muted(), detail)
+    )
+}
 
-    if classes.len() > EXAMPLES {
-        shown.push("...");
+/// Note that only byte-identical copies exist.
+fn print_hidden(entries: &[DupEntry]) {
+    no_results(&format!(
+        "No divergent copies: all {} duplicate classes are byte-identical (use --all to list them).",
+        entries.len()
+    ));
+}
+
+/// `CONFLICT` in red, `IDENTICAL` in secondary text.
+fn state_cell(differs: bool) -> Cell {
+    if differs {
+        styled_cell(Style::new().fg_color(Some(RED)), "CONFLICT")
+    } else {
+        styled_cell(muted(), "IDENTICAL")
     }
+}
 
-    shown.join(", ")
+/// A nonzero difference count is a conflict, so it matches the state color.
+fn differ_style(count: usize) -> Style {
+    if count == 0 {
+        muted()
+    } else {
+        Style::new().fg_color(Some(RED))
+    }
 }
 
 #[cfg(test)]
@@ -130,12 +187,5 @@ mod tests {
         };
 
         assert!(group_conflicts(&[entry]).is_empty());
-    }
-
-    #[test]
-    fn examples_are_capped() {
-        let classes: Vec<String> = (0..5).map(|i| format!("C{i}.class")).collect();
-
-        assert_eq!(examples(&classes), "C0.class, C1.class, C2.class, ...");
     }
 }

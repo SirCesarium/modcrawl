@@ -35,6 +35,7 @@ pub fn run(args: &Args) -> Result<()> {
     let sources = collect_sources(&args.path, &args.scan.options())?;
     let multi = sources.len() > 1;
     let mut entries = Vec::new();
+    let mut reports = Vec::new();
     let mut failed = false;
 
     let metas = map_parallel(&sources, |source| match source {
@@ -57,11 +58,7 @@ pub fn run(args: &Args) -> Result<()> {
             continue;
         }
 
-        if multi {
-            ui::file_header(&source.label());
-        }
-
-        ui::render_metadata(&meta);
+        reports.push((source.label(), meta));
     }
 
     if args.json {
@@ -69,6 +66,18 @@ pub fn run(args: &Args) -> Result<()> {
             println!("{}", to_string_pretty(&entries)?);
         } else if let Some(meta) = entries.first() {
             println!("{}", to_string_pretty(meta)?);
+        }
+    } else {
+        for (index, (label, meta)) in reports.iter().enumerate() {
+            if multi {
+                if index > 0 {
+                    ui::file_separator();
+                }
+
+                ui::file_header(label);
+            }
+
+            ui::render_metadata(meta);
         }
     }
 

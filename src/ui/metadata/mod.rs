@@ -1,12 +1,16 @@
-//! `modcrawl metadata` — the key/value mod information table.
+//! `modcrawl metadata` — the grouped mod information blocks.
 
 use anstream::println;
+use anstyle::Style;
 
-use super::style::{dim, kind_label, kind_style, loader_style, paint};
-use super::table::{Cell, cell, print_table, styled_cell};
+use super::style::{
+    PURPLE, bold, dim, fg, kind_label, kind_style, link, loader_style, muted, paint, side_style,
+};
+use super::text;
 use crate::core::dep::types::DepKind;
 use crate::core::detect_mod_type::{ForgeModFormat, ModType};
 use crate::core::metadata::ModMetadata;
+use crate::core::side::Side;
 use serde_json::Value;
 
 mod forge;
@@ -53,72 +57,259 @@ pub(crate) fn render(meta: &ModMetadata) {
         if i > 0 {
             println!();
         }
+
         print_block(block);
     }
 }
 
-/// Print the header, field table, and optional depends table for a block.
+/// Print the header, then the project, link, and dependency groups.
 fn print_block(block: &Block) {
-    let name = block.kind.label();
-    let title = if block.title.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{} {}", name, block.title)
-    };
+    let (side, side_source) = side_of(block);
 
-    println!("{}", paint(loader_style(&block.kind), &title));
-    println!();
+    print_header(block);
 
-    if !block.fields.is_empty() {
-        let rows: Vec<_> = block
-            .fields
-            .iter()
-            .map(|Field(label, value)| vec![styled_cell(dim(), label), cell(value)])
-            .collect();
+    let project: Vec<&Field> = block
+        .fields
+        .iter()
+        .filter(|Field(label, _)| !is_header_field(label, side_source))
+        .filter(|Field(label, _)| !is_link_label(label))
+        .filter(|Field(label, _)| *label != "Loader")
+        .collect();
+    let links: Vec<&Field> = block
+        .fields
+        .iter()
+        .filter(|Field(label, _)| !is_header_field(label, side_source))
+        .filter(|Field(label, _)| is_link_label(label))
+        .collect();
 
-        print_table(&["FIELD", "VALUE"], &rows);
+    print_group("PROJECT", None);
+    print_project(block, side.as_deref(), &project);
+
+    if !links.is_empty() {
+        print_group("LINKS", None);
+        print_fields(&links, link());
     }
 
     if !block.depends.is_empty() {
-        println!();
         print_depends(&block.depends);
     }
 }
 
-/// Print the depends table, adding KIND and SIDE only when some row has them.
-fn print_depends(depends: &[DepRow]) {
-    let show_kind = depends.iter().any(|d| d.kind.is_some());
-    let show_side = depends.iter().any(|d| d.side.is_some());
-
-    let mut headers = vec!["DEPENDS", "VERSION"];
-    if show_kind {
-        headers.push("KIND");
-    }
-    if show_side {
-        headers.push("SIDE");
-    }
-
-    let rows: Vec<Vec<Cell>> = depends
+/// The project group: loader and side first, then the declared fields, all
+/// sharing one label column.
+fn print_project(block: &Block, side: Option<&str>, fields: &[&Field]) {
+    let mut label_width = fields
         .iter()
-        .map(|dep| {
-            let mut row = vec![cell(&dep.name), styled_cell(dim(), &dep.version)];
+        .map(|Field(label, _)| text::width(&label.to_uppercase()))
+        .max()
+        .unwrap_or(0)
+        .max(text::width("LOADER"));
 
-            if show_kind {
-                row.push(match dep.kind {
-                    Some(k) => styled_cell(kind_style(k), kind_label(k)),
-                    None => cell(""),
-                });
-            }
+    if side.is_some() {
+        label_width = label_width.max(text::width("SIDE"));
+    }
 
-            if show_side {
-                row.push(styled_cell(dim(), dep.side.as_deref().unwrap_or("both")));
-            }
+    print_row(
+        "Loader",
+        block.kind.label(),
+        label_width,
+        loader_style(&block.kind),
+    );
 
-            row
-        })
-        .collect();
+    if let Some(side) = side {
+        print_row("Side", side, label_width, side_style_of(side));
+    }
 
-    print_table(&headers, &rows);
+    for field in fields {
+        print_field(field, label_width, fg());
+    }
+}
+
+/// A bold section title indented to align with the rows below it.
+fn print_group(title: &str, detail: Option<&str>) {
+    let mut line = paint(bold(PURPLE), title);
+
+    if let Some(detail) = detail {
+        line.push_str("  ");
+        line.push_str(&paint(muted(), detail));
+    }
+
+    println!();
+    println!("  {line}");
+}
+
+/// The side and the field it came from, if the metadata declares one.
+fn side_of(block: &Block) -> (Option<String>, Option<&'static str>) {
+    let environment = field_value(&block.fields, "Environment");
+    let client_only = field_value(&block.fields, "Client side only");
+
+    if let Some(environment) = environment {
+        (Some(normalize_side(environment)), Some("Environment"))
+    } else if client_only == Some("true") {
+        (Some(String::from("client")), Some("Client side only"))
+    } else {
+        (None, None)
+    }
+}
+
+/// Mod name and version.
+fn print_header(block: &Block) {
+    let name = if block.title.is_empty() {
+        block.kind.label()
+    } else {
+        &block.title
+    };
+    let mut first = paint(Style::new().bold(), name);
+
+    if let Some(version) = field_value(&block.fields, "Version") {
+        first.push_str("  ");
+        first.push_str(&paint(dim(), version));
+    }
+
+    println!("  {first}");
+}
+
+/// Whether a field moved into the header line.
+fn is_header_field(label: &str, side_source: Option<&str>) -> bool {
+    label == "Version" || Some(label) == side_source
+}
+
+/// Contact links get their own group and an underline.
+fn is_link_label(label: &str) -> bool {
+    matches!(
+        label,
+        "Sources"
+            | "Homepage"
+            | "Display URL"
+            | "Source URL"
+            | "Issue Tracker"
+            | "Website"
+            | "Update URL"
+            | "Donation"
+    )
+}
+
+/// The first non-empty value stored under `label`.
+fn field_value<'a>(fields: &'a [Field], label: &str) -> Option<&'a str> {
+    fields
+        .iter()
+        .find(|Field(field, value)| *field == label && !value.is_empty())
+        .map(|Field(_, value)| value.as_str())
+}
+
+/// `*` is Fabric's spelling of "both sides".
+fn normalize_side(value: &str) -> String {
+    if value == "*" {
+        String::from("both")
+    } else {
+        value.to_owned()
+    }
+}
+
+/// Style for a side label, falling back to secondary text.
+fn side_style_of(value: &str) -> Style {
+    match value {
+        "client" => side_style(Side::Client),
+        "server" => side_style(Side::Server),
+        "both" => side_style(Side::Both),
+        _ => muted(),
+    }
+}
+
+/// Print a group of aligned label/value rows, wrapping long values under the
+/// value column.
+fn print_fields(fields: &[&Field], value_style: Style) {
+    let label_width = fields
+        .iter()
+        .map(|Field(label, _)| text::width(&label.to_uppercase()))
+        .max()
+        .unwrap_or(0);
+
+    for field in fields {
+        print_field(field, label_width, value_style);
+    }
+}
+
+/// One label/value row with a hanging indent for wrapped values.
+fn print_field(field: &Field, label_width: usize, value_style: Style) {
+    let Field(label, value) = field;
+
+    print_row(label, value, label_width, value_style);
+}
+
+/// One label/value row; `label` is uppercased and padded to `label_width`.
+fn print_row(label: &str, value: &str, label_width: usize, value_style: Style) {
+    const GAP: usize = 2;
+
+    let label = text::pad(&label.to_uppercase(), label_width);
+    let lines = match text::terminal_width() {
+        Some(columns) => text::wrap(value, columns.saturating_sub(label_width + GAP + 4).max(24)),
+        None => vec![value.to_owned()],
+    };
+
+    for (index, line) in lines.iter().enumerate() {
+        if index == 0 {
+            println!("    {}  {}", paint(dim(), &label), paint(value_style, line));
+        } else {
+            println!(
+                "    {}  {}",
+                " ".repeat(label_width),
+                paint(value_style, line)
+            );
+        }
+    }
+}
+
+/// Print the dependency group as compact indented rows. The kind comes first so
+/// required and optional dependencies are distinct at a glance.
+fn print_depends(depends: &[DepRow]) {
+    print_group("DEPENDENCIES", None);
+
+    let kind_width = depends
+        .iter()
+        .filter_map(|dep| dep.kind)
+        .map(|kind| text::width(kind_label(kind)))
+        .max()
+        .unwrap_or(0);
+    let name_width = depends
+        .iter()
+        .map(|dep| text::width(&dep.name))
+        .max()
+        .unwrap_or(0);
+    let version_width = depends
+        .iter()
+        .map(|dep| text::width(&dep.version))
+        .max()
+        .unwrap_or(0);
+    let show_side = depends.iter().any(|dep| dep.side.is_some());
+
+    for dep in depends {
+        let mut line = String::from("    ");
+
+        if kind_width > 0 {
+            let (label, style) = match dep.kind {
+                Some(kind) => (kind_label(kind), kind_style(kind)),
+                None => ("unknown", dim()),
+            };
+
+            line.push_str(&paint(style, &text::pad(label, kind_width)));
+            line.push_str("  ");
+        }
+
+        line.push_str(&paint(fg(), &text::pad(&dep.name, name_width)));
+        line.push_str("  ");
+        line.push_str(&paint(dim(), &dep.version));
+
+        if show_side {
+            let side = dep.side.as_deref().unwrap_or("both");
+            let pad = version_width.saturating_sub(text::width(&dep.version)) + 2;
+
+            line.push_str(&" ".repeat(pad));
+            line.push_str(&paint(dim(), side));
+        }
+
+        println!("{line}");
+    }
 }
 
 /// Append `(label, value)` only when the value is non-empty.

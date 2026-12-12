@@ -137,7 +137,9 @@ pub fn run(args: &Args) -> Result<()> {
             ui::no_results("No duplicate classes found.");
         }
     } else {
-        ui::render_dupes(&entries, args.by_class, args.all);
+        let page = ui::Page::all();
+
+        ui::render_dupes(&entries, args.by_class, args.all, &page);
     }
 
     if failed {

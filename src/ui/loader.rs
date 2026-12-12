@@ -1,9 +1,11 @@
-//! `modcrawl loader` — the loader detection line.
+//! `modcrawl loader` — the loader detection line and grouped listing.
 
 use anstream::println;
 
-use super::style::{loader_style, paint};
-use super::table::{cell, print_table, styled_cell};
+use super::labels::path_label;
+use super::style::{PURPLE, bold, loader_color, loader_style, muted, paint};
+use super::table::{cell, group_label, print_plain_table, styled_cell};
+use super::text;
 use crate::core::detect_mod_type::ModType;
 
 /// Render a single detected type on its own line, colored by loader.
@@ -16,12 +18,61 @@ pub(crate) fn render_tagged(index: usize, kind: &ModType) {
     println!("[{index}] {}", paint(loader_style(kind), kind.label()));
 }
 
-/// Render many detected types as a `FILE / TYPE` table.
-pub(crate) fn render_multi(entries: &[(String, ModType)]) {
+/// Render many detected types grouped by loader, or as one flat table with
+/// `flat`.
+pub(crate) fn render_multi(entries: &[(String, ModType)], flat: bool) {
+    if flat {
+        render_flat(entries);
+    } else {
+        render_grouped(entries);
+    }
+}
+
+/// `LOADERS  N files` followed by one `TYPE / FILE` row per JAR.
+fn render_flat(entries: &[(String, ModType)]) {
+    println!(
+        "{}  {}",
+        paint(bold(PURPLE), "LOADERS"),
+        paint(muted(), &text::count_label(entries.len(), "file", "files"))
+    );
+    println!();
+
     let rows: Vec<_> = entries
         .iter()
-        .map(|(file, kind)| vec![cell(file), styled_cell(loader_style(kind), kind.label())])
+        .map(|(file, kind)| vec![styled_cell(loader_style(kind), kind.label()), cell(file)])
         .collect();
 
-    print_table(&["FILE", "TYPE"], &rows);
+    print_plain_table(&["TYPE", "FILE"], &rows);
+}
+
+/// One section per loader, titled in that loader's color.
+fn render_grouped(entries: &[(String, ModType)]) {
+    println!(
+        "{}  {}",
+        paint(bold(PURPLE), "LOADERS"),
+        paint(muted(), "grouped by type")
+    );
+
+    for kind in distinct_types(entries) {
+        group_label(kind.label(), None, loader_color(kind));
+
+        for (file, entry_kind) in entries {
+            if entry_kind == kind {
+                println!("{}", path_label(file));
+            }
+        }
+    }
+}
+
+/// Loader types in the order they first appear.
+fn distinct_types(entries: &[(String, ModType)]) -> Vec<&ModType> {
+    let mut types = Vec::new();
+
+    for (_, kind) in entries {
+        if !types.contains(&kind) {
+            types.push(kind);
+        }
+    }
+
+    types
 }

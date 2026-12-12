@@ -311,3 +311,32 @@ fn non_utf8_metadata_fails_without_panicking() {
         "non-UTF-8 metadata should be an I/O error, got {result:?}"
     );
 }
+
+#[test]
+fn cli_groups_fields_and_separates_several_jars() {
+    let one = common::fabric_jar("one", "1.0.0");
+    let two = common::fabric_jar("two", "2.0.0");
+    let output = Command::new(env!("CARGO_BIN_EXE_modcrawl"))
+        .arg("metadata")
+        .arg(one.path())
+        .arg(two.path())
+        .output()
+        .expect("failed to run modcrawl");
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let stdout = String::from_utf8(output.stdout).expect("stdout is not utf-8");
+
+    assert_eq!(stdout.matches("PROJECT").count(), 2, "{stdout}");
+    assert_eq!(stdout.matches("LINKS").count(), 2, "{stdout}");
+    assert_eq!(stdout.matches("DEPENDENCIES").count(), 2, "{stdout}");
+    assert!(stdout.contains("SOURCES"), "{stdout}");
+    assert_eq!(stdout.matches("required").count(), 4, "{stdout}");
+    assert!(!stdout.contains("(2 required)"), "{stdout}");
+    assert!(stdout.contains("─"), "{stdout}");
+    assert!(stdout.contains("[ "), "{stdout}");
+}

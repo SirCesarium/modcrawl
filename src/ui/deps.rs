@@ -1,11 +1,23 @@
 //! `modcrawl dep` — the dependency report.
 
 use anstream::println;
+use anstyle::Style;
 
 use super::lines::no_results;
-use super::style::{dim, kind_label, kind_style};
-use super::table::{cell, print_table, styled_cell};
-use crate::core::dep::types::DepReport;
+use super::style::{PURPLE, RED, bold, dim, kind_color, kind_label, kind_style, paint};
+use super::table::{cell, print_plain_table, styled_cell};
+use crate::core::dep::types::{DepKind, DepReport};
+
+/// Display order for the dependency kinds in the summary line.
+const KIND_ORDER: [DepKind; 7] = [
+    DepKind::Required,
+    DepKind::Optional,
+    DepKind::Recommended,
+    DepKind::Suggested,
+    DepKind::LoadBefore,
+    DepKind::Incompatible,
+    DepKind::Discouraged,
+];
 
 /// Render one JAR's dependency report.
 pub(crate) fn render(report: &DepReport, include_jar_in_jar: bool) {
@@ -16,29 +28,63 @@ pub(crate) fn render(report: &DepReport, include_jar_in_jar: bool) {
         return;
     }
 
-    render_dependencies(report);
-    println!();
+    if !report.dependencies.is_empty() {
+        print_summary(report);
+        println!();
+        render_dependencies(report);
+    }
 
     if has_jars {
+        if !report.dependencies.is_empty() {
+            println!();
+        }
+
         render_jar_in_jar(report);
     }
 }
 
-/// The `MOD / KIND / VERSION` table.
+/// `DEPENDENCIES  2 required  ·  1 incompatible`.
+fn print_summary(report: &DepReport) {
+    let detail = KIND_ORDER
+        .iter()
+        .filter_map(|kind| {
+            let count = report
+                .dependencies
+                .iter()
+                .filter(|dep| dep.kind == *kind)
+                .count();
+
+            (count > 0).then(|| paint(kind_style(*kind), &format!("{count} {}", kind_label(*kind))))
+        })
+        .collect::<Vec<_>>()
+        .join("  ·  ");
+
+    println!("{}  {detail}", paint(bold(PURPLE), "DEPENDENCIES"));
+}
+
+/// The `KIND / MOD / VERSION` table, kind first so the column is greppable.
 fn render_dependencies(report: &DepReport) {
     let rows: Vec<_> = report
         .dependencies
         .iter()
         .map(|dep| {
+            let version = dep.version_range.to_string();
+
+            let version_style = if kind_color(dep.kind) == RED {
+                Style::new().fg_color(Some(RED))
+            } else {
+                dim()
+            };
+
             vec![
-                cell(&dep.name),
                 styled_cell(kind_style(dep.kind), kind_label(dep.kind)),
-                styled_cell(dim(), &dep.version_range.to_string()),
+                cell(&dep.name),
+                styled_cell(version_style, &version),
             ]
         })
         .collect();
 
-    print_table(&["MOD", "KIND", "VERSION"], &rows);
+    print_plain_table(&["KIND", "MOD", "VERSION"], &rows);
 }
 
 /// The `EMBEDDED JAR` table for jar-in-jar payloads.
@@ -49,5 +95,5 @@ fn render_jar_in_jar(report: &DepReport) {
         .map(|jar| vec![cell(&jar.path)])
         .collect();
 
-    print_table(&["EMBEDDED JAR"], &rows);
+    print_plain_table(&["EMBEDDED JAR"], &rows);
 }

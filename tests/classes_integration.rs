@@ -74,3 +74,33 @@ fn an_unreadable_embedded_jar_is_skipped() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0]["name"], "com/example/DemoClass.class");
 }
+
+/// A JAR with `count` valid classes named `com/example/Class00.class` onward.
+fn classes_jar(count: usize) -> common::TempJar {
+    let class = common::demo_class_bytes();
+    let names: Vec<String> = (0..count)
+        .map(|index| format!("com/example/Class{index:02}.class"))
+        .collect();
+    let entries: Vec<(&str, &[u8])> = names
+        .iter()
+        .map(|name| (name.as_str(), class.as_slice()))
+        .collect();
+
+    common::TempJar::from_entries(&entries)
+}
+
+#[test]
+fn a_rule_separates_jar_blocks_but_never_starts_the_output() {
+    let first = classes_jar(2);
+    let second = classes_jar(2);
+
+    let output = run(&["classes", path_of(&first), path_of(&second)]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(stdout.starts_with("[ "), "{stdout}");
+    assert_eq!(
+        stdout.lines().filter(|line| line.starts_with('─')).count(),
+        1,
+        "{stdout}"
+    );
+}

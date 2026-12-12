@@ -26,39 +26,33 @@ fn path_of(jar: &common::TempJar) -> &str {
 }
 
 #[test]
-fn matches_are_grouped_under_one_class_header() {
+fn each_match_is_one_row_in_a_flat_table() {
     let jar = common::demo_class_jar();
     let stdout = grep(&["Test", path_of(&jar)]);
 
-    assert_eq!(stdout.matches("com/example/DemoClass.class").count(), 1);
+    assert_eq!(stdout.matches("example/DemoClass.class").count(), 2);
+    assert!(stdout.contains("CONSTANT POOL"));
+    assert!(stdout.contains("TAG"));
+    assert!(stdout.contains("VALUE"));
     assert!(stdout.contains("Utf8"));
     assert!(stdout.contains("Class"));
-    assert!(!stdout.contains("POOL"), "the table header is gone");
-    assert!(!stdout.contains("CLASS"), "class names are not a column");
 }
 
 #[test]
-fn limit_shows_n_matches_and_reports_the_rest() {
+fn limit_caps_matches_per_jar() {
     let jar = common::demo_class_jar();
     let stdout = grep(&["Test", path_of(&jar), "--limit", "1"]);
 
-    // Title, blank line, class header, one match, and the note.
-    assert_eq!(stdout.lines().count(), 5);
-    assert!(
-        stdout.contains("… 1 more match (raise --limit or use --json)"),
-        "got {stdout:?}"
-    );
-}
-
-#[test]
-fn limit_zero_prints_only_the_note() {
-    let jar = common::demo_class_jar();
-    let stdout = grep(&["Test", path_of(&jar), "--limit", "0"]);
-
     assert_eq!(
-        stdout.trim(),
-        "… 2 more matches (raise --limit or use --json)"
+        stdout.matches("example/DemoClass.class").count(),
+        1,
+        "{stdout}"
     );
+    assert!(stdout.contains("1 match hidden"), "got {stdout:?}");
+
+    let stdout = grep(&["Test", path_of(&jar), "--limit", "0"]);
+    assert!(!stdout.contains("example/DemoClass.class"), "{stdout}");
+    assert!(stdout.contains("2 matches hidden"), "got {stdout:?}");
 }
 
 #[test]

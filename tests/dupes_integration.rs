@@ -87,10 +87,12 @@ fn divergent_copies_are_reported_without_all() {
     assert_eq!(output.status.code(), Some(0));
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("Classes with different bytes: 1 of 1."),
+        stdout.contains("DUPLICATE CLASSES")
+            && stdout.contains("1 shared")
+            && stdout.contains("1 differ"),
         "the summary must count the divergent class: {stdout}"
     );
-    assert!(stdout.contains("com/example/Shared.class"), "{stdout}");
+    assert!(stdout.contains("CONFLICT"), "{stdout}");
 }
 
 #[test]
@@ -109,7 +111,7 @@ fn identical_copies_need_all() {
     assert_eq!(with_all.status.code(), Some(0));
     let stdout = String::from_utf8_lossy(&with_all.stdout);
     assert!(
-        stdout.contains("com/example/Shared.class"),
+        stdout.contains("IDENTICAL"),
         "--all must list identical copies: {stdout}"
     );
 }

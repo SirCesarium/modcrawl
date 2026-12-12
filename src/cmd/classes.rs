@@ -46,6 +46,7 @@ pub fn run(args: &Args) -> Result<()> {
     let sources = collect_sources(&args.path, &args.scan.options())?;
     let multi = sources.len() > 1;
     let mut all_entries = Vec::new();
+    let mut jars = Vec::new();
     let mut skipped = 0usize;
     let mut failed = false;
 
@@ -68,22 +69,27 @@ pub fn run(args: &Args) -> Result<()> {
             ui::skipped_classes(&source.label(), &scan.skipped);
             skipped += scan.skipped.len();
         }
-        let entries = scan.items;
+
+        let classes = scan.items;
+        let total = classes.len();
 
         if args.json {
-            all_entries.extend(entries);
+            all_entries.extend(classes);
             continue;
         }
 
-        if multi {
-            ui::file_header(&source.label());
-        }
-
-        ui::render_classes(&entries);
+        jars.push(ui::JarClasses {
+            label: source.label(),
+            classes,
+            total,
+        });
     }
 
     if args.json {
         println!("{}", to_string_pretty(&all_entries)?);
+    } else {
+        let page = ui::Page::all();
+        ui::render_classes(&jars, multi, &page);
     }
 
     if failed {

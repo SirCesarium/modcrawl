@@ -293,7 +293,7 @@ pub fn run(args: &Args) -> Result<()> {
                         .entry
                         .matches
                         .iter()
-                        .map(MatchReason::label)
+                        .map(|reason| (reason.kind.to_owned(), reason.value.clone()))
                         .collect(),
                 )
             })
@@ -721,12 +721,6 @@ fn collect_mixin_overlaps(
     }
 
     overlaps
-}
-
-impl MatchReason {
-    fn label(&self) -> String {
-        format!("{}={}", self.kind, self.value)
-    }
 }
 
 fn declared_ids(node: &ModNode) -> Vec<String> {

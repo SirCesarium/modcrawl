@@ -29,6 +29,10 @@ pub struct Args {
     )]
     pub json: bool,
 
+    /// Print one row per JAR instead of grouping by loader.
+    #[arg(long, help = "Print one row per JAR instead of grouping by loader")]
+    pub flat: bool,
+
     /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
@@ -132,7 +136,7 @@ fn collect_entries(files: &[PathBuf]) -> (Vec<TypeEntry>, bool) {
 
 /// Render the type of each JAR, or a single file on its own when its caller
 /// named exactly that file.
-fn render(files: &[PathBuf], named_only: bool, json: bool) -> Result<bool> {
+fn render(files: &[PathBuf], named_only: bool, json: bool, flat: bool) -> Result<bool> {
     let (entries, failed) = collect_entries(files);
 
     if !entries.is_empty() {
@@ -147,7 +151,7 @@ fn render(files: &[PathBuf], named_only: bool, json: bool) -> Result<bool> {
                 entries.into_iter().map(|e| (e.file, e.mod_type)).collect();
             match (named_only, pairs.as_slice()) {
                 (true, [entry]) => ui::render_loader(&entry.1),
-                _ => ui::render_loader_multi(&pairs),
+                _ => ui::render_loader_multi(&pairs, flat),
             }
         }
     }
@@ -165,7 +169,12 @@ pub fn run(args: &Args) -> Result<()> {
     let failed = if is_stdin_request(&args.path) {
         match read_stdin()? {
             Stdin::Archive(data) => process_zip_chunks(&data, args.json)?,
-            Stdin::Paths(list) => render(&collect_jar_paths(&list, &options)?, false, args.json)?,
+            Stdin::Paths(list) => render(
+                &collect_jar_paths(&list, &options)?,
+                false,
+                args.json,
+                args.flat,
+            )?,
         }
     } else {
         let named_only = matches!(args.path.as_slice(), [one] if !one.is_dir());
@@ -173,6 +182,7 @@ pub fn run(args: &Args) -> Result<()> {
             &collect_jar_paths(&args.path, &options)?,
             named_only,
             args.json,
+            args.flat,
         )?
     };
 

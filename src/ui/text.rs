@@ -30,6 +30,21 @@ pub(crate) fn pad(text: &str, columns: usize) -> String {
     padded
 }
 
+/// `1 file`, `2 files`.
+pub(crate) fn count_label(count: usize, singular: &str, plural: &str) -> String {
+    let noun = if count == 1 { singular } else { plural };
+
+    format!("{count} {noun}")
+}
+
+/// Enough spaces before `text` to end at `columns` display columns.
+pub(crate) fn pad_left(text: &str, columns: usize) -> String {
+    let mut padded = " ".repeat(columns.saturating_sub(width(text)));
+    padded.push_str(text);
+
+    padded
+}
+
 /// Break `text` into lines of at most `columns` display columns.
 ///
 /// Existing line breaks are kept. Within a line the break goes at a space when

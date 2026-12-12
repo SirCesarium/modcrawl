@@ -1,98 +1,161 @@
 //! `modcrawl mixins` — the mixin/target table and cross-JAR overlap report.
 
-use anstream::println;
 use anstyle::Style;
 
+use super::labels::{mixin_tail, short_jar};
 use super::lines::no_results;
-use super::style::{dim, paint};
-use super::table::{cell, print_table, styled_cell};
+use super::page::{Page, Section, render_table};
+use super::style::{PURPLE, ROSE, bold, dim, fg, muted, paint};
+use super::table::{cell, styled_cell, styled_right_cell};
+use super::text;
 use crate::core::classfile::{MixinConflict, MixinEntry, MixinOverlap, MixinPairOverlap};
 
-/// Render the mixins declared in a JAR and the classes they target.
-pub(crate) fn render(mixins: &[MixinEntry]) {
-    if mixins.is_empty() {
-        no_results("No mixins found.");
+/// One JAR's mixins, in input order.
+pub(crate) struct JarMixins {
+    pub label: String,
+    pub mixins: Vec<MixinEntry>,
+}
+
+/// Render the mixins declared in each JAR and the classes they target.
+pub(crate) fn render(jars: &[JarMixins], page: &Page) {
+    let mut sections = Vec::new();
+
+    for jar in jars {
+        if jar.mixins.is_empty() {
+            continue;
+        }
+
+        let separator = if sections.is_empty() {
+            Vec::new()
+        } else {
+            vec![String::new()]
+        };
+
+        let mut header = vec![format!(
+            "{}  {}  {}  {}",
+            paint(bold(PURPLE), "MIXINS"),
+            paint(fg(), short_jar(&jar.label)),
+            paint(dim(), "·"),
+            paint(
+                muted(),
+                &text::count_label(jar.mixins.len(), "mixin", "mixins")
+            )
+        )];
+        header.push(String::new());
+
+        let rows = jar
+            .mixins
+            .iter()
+            .map(|mixin| {
+                vec![
+                    cell(mixin_tail(&mixin.mixin_class)),
+                    styled_cell(muted(), &mixin.target),
+                ]
+            })
+            .collect();
+
+        sections.push(Section {
+            separator,
+            header,
+            rows,
+            footer: Vec::new(),
+        });
+    }
+
+    if sections.is_empty() {
         return;
     }
 
-    println!("{}", paint(Style::new().bold(), "Mixins"));
-    println!();
-
-    let rows: Vec<_> = mixins
-        .iter()
-        .map(|m| vec![cell(&m.mixin_class), styled_cell(dim(), &m.target)])
-        .collect();
-
-    print_table(&["MIXIN", "TARGET"], &rows);
+    render_table(
+        &["MIXIN", "TARGET"],
+        false,
+        &sections,
+        page,
+        "mixin",
+        "mixins",
+    );
 }
 
 /// Render targets that are mixed into by classes from more than one JAR.
-pub(crate) fn render_overlaps(overlaps: &[MixinOverlap]) {
+pub(crate) fn render_overlaps(overlaps: &[MixinOverlap], page: &Page) {
     if overlaps.is_empty() {
         no_results("No overlapping mixin targets found.");
         return;
     }
 
-    println!(
-        "{}",
-        paint(Style::new().bold(), "Overlapping mixin targets")
-    );
-    println!();
-
-    let rows: Vec<_> = overlaps
+    let rows = overlaps
         .iter()
-        .flat_map(|o| {
-            o.mixins.iter().map(|e| {
+        .flat_map(|overlap| {
+            overlap.mixins.iter().map(|entry| {
                 vec![
-                    cell(&o.target),
-                    styled_cell(dim(), &e.jar),
-                    styled_cell(dim(), &e.mixin_class),
+                    cell(&overlap.target),
+                    styled_cell(dim(), &entry.jar),
+                    styled_cell(muted(), mixin_tail(&entry.mixin_class)),
                 ]
             })
         })
         .collect();
 
-    print_table(&["TARGET", "JAR", "MIXIN"], &rows);
+    let section = Section {
+        separator: Vec::new(),
+        header: heading("OVERLAPPING MIXIN TARGETS", bold(ROSE)),
+        rows,
+        footer: Vec::new(),
+    };
+
+    render_table(
+        &["TARGET", "JAR", "MIXIN"],
+        true,
+        &[section],
+        page,
+        "row",
+        "rows",
+    );
 }
 
 /// Render overlapping targets grouped by JAR pair.
-pub(crate) fn render_mixin_pairs(pairs: &[MixinPairOverlap]) {
+pub(crate) fn render_mixin_pairs(pairs: &[MixinPairOverlap], page: &Page) {
     if pairs.is_empty() {
         no_results("No overlapping mixin pairs found.");
         return;
     }
 
-    println!("{}", paint(Style::new().bold(), "Overlapping mixin pairs"));
-    println!();
-
-    let rows: Vec<_> = pairs
+    let rows = pairs
         .iter()
         .map(|pair| {
             vec![
                 cell(&pair.jar_a),
                 cell(&pair.jar_b),
-                styled_cell(dim(), &pair.shared_targets.len().to_string()),
+                styled_right_cell(dim(), &pair.shared_targets.len().to_string()),
             ]
         })
         .collect();
 
-    print_table(&["JAR A", "JAR B", "SHARED"], &rows);
+    let section = Section {
+        separator: Vec::new(),
+        header: heading("OVERLAPPING MIXIN PAIRS", bold(ROSE)),
+        rows,
+        footer: Vec::new(),
+    };
+
+    render_table(
+        &["JAR A", "JAR B", "SHARED"],
+        true,
+        &[section],
+        page,
+        "pair",
+        "pairs",
+    );
 }
 
 /// Render method-level injections that land on the same target method.
-pub(crate) fn render_mixin_conflicts(conflicts: &[MixinConflict]) {
+pub(crate) fn render_mixin_conflicts(conflicts: &[MixinConflict], page: &Page) {
     if conflicts.is_empty() {
         no_results("No method-level mixin conflicts found.");
         return;
     }
 
-    println!(
-        "{}",
-        paint(Style::new().bold(), "Method-level mixin conflicts")
-    );
-    println!();
-
-    let rows: Vec<_> = conflicts
+    let rows = conflicts
         .iter()
         .flat_map(|conflict| {
             conflict.injections.iter().map(|injection| {
@@ -100,7 +163,7 @@ pub(crate) fn render_mixin_conflicts(conflicts: &[MixinConflict]) {
                     cell(&conflict.target),
                     cell(&conflict.method),
                     styled_cell(dim(), &injection.jar),
-                    styled_cell(dim(), &injection.mixin_class),
+                    styled_cell(muted(), mixin_tail(&injection.mixin_class)),
                     cell(&injection.annotation),
                     styled_cell(dim(), injection.at.as_deref().unwrap_or("-")),
                 ]
@@ -108,8 +171,24 @@ pub(crate) fn render_mixin_conflicts(conflicts: &[MixinConflict]) {
         })
         .collect();
 
-    print_table(
+    let section = Section {
+        separator: Vec::new(),
+        header: heading("METHOD-LEVEL MIXIN CONFLICTS", bold(ROSE)),
+        rows,
+        footer: Vec::new(),
+    };
+
+    render_table(
         &["TARGET", "METHOD", "JAR", "MIXIN", "ANNOTATION", "AT"],
-        &rows,
+        true,
+        &[section],
+        page,
+        "row",
+        "rows",
     );
+}
+
+/// A report title followed by the blank line that separates it from the table.
+fn heading(title: &str, style: Style) -> Vec<String> {
+    vec![paint(style, title), String::new()]
 }
