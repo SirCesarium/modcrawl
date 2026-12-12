@@ -105,8 +105,14 @@ pub fn run(args: &Args) -> Result<()> {
     } else {
         let total: usize = jars.iter().map(|jar| jar.classes.len()).sum();
 
-        if total == 0 && !sources.is_empty() && !failed && !args.matches.is_empty() {
-            ui::no_results("No classes match the filter.");
+        if total == 0 && !sources.is_empty() && !failed {
+            let message = if args.matches.is_empty() {
+                "No classes found."
+            } else {
+                "No classes match the filter."
+            };
+
+            ui::no_results(message);
         } else {
             let page = args.page.resolve(total, PER_PAGE);
             ui::render_classes(&jars, multi, &page);

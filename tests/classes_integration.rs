@@ -145,6 +145,17 @@ fn a_rule_separates_jar_blocks_but_never_starts_the_output() {
 }
 
 #[test]
+fn an_empty_jar_says_no_classes_were_found() {
+    let jar = common::TempJar::from_entries(&[]);
+
+    let output = run(&["classes", path_of(&jar)]);
+    assert!(output.status.success());
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("No classes found."), "{stderr}");
+}
+
+#[test]
 fn no_paging_prints_the_whole_list() {
     let jar = classes_jar(21);
     let output = run(&["classes", path_of(&jar), "--no-paging"]);

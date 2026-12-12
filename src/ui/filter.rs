@@ -25,6 +25,7 @@ pub(crate) fn render(entries: &[Matched]) {
         paint(bold(PURPLE), "MATCHED"),
         paint(muted(), &text::count_label(entries.len(), "file", "files"))
     );
+    println!();
 
     let rows = if show_matches {
         reason_rows(entries)

@@ -224,3 +224,25 @@ fn pipes_get_every_row_unless_paging_is_requested() {
     assert!(!stdout.contains("Page "), "{stdout}");
     assert!(stdout.contains("Class24.class"), "{stdout}");
 }
+
+#[test]
+fn mixins_shows_full_jar_paths_in_a_multi_jar_run() {
+    let first_bytes = common::mixin_class_bytes("com/example/mixin/First", "net/minecraft/First");
+    let second_bytes =
+        common::mixin_class_bytes("com/example/mixin/Second", "net/minecraft/Second");
+    let first =
+        common::TempJar::from_entries(&[("com/example/mixin/First.class", first_bytes.as_slice())]);
+    let second = common::TempJar::from_entries(&[(
+        "com/example/mixin/Second.class",
+        second_bytes.as_slice(),
+    )]);
+    let first_path = first.path().to_str().unwrap();
+    let second_path = second.path().to_str().unwrap();
+
+    let output = run(&["mixins", first_path, second_path]);
+    assert_success(&output);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(stdout.contains(first_path), "{stdout}");
+    assert!(stdout.contains(second_path), "{stdout}");
+}

@@ -163,7 +163,7 @@ pub fn run(args: &Args) -> Result<()> {
         ui::no_results("No mixins found.");
     } else {
         let page = args.page.resolve(total_entries, PER_PAGE);
-        ui::render_mixins(&jars, &page);
+        ui::render_mixins(&jars, multi, &page);
     }
 
     if failed {

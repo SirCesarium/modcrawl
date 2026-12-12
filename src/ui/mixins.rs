@@ -3,7 +3,7 @@
 use anstyle::Style;
 
 use super::labels::{mixin_tail, short_jar};
-use super::lines::no_results;
+use super::lines::{file_header_lines, file_separator_lines, no_results};
 use super::page::{Page, Section, render_table};
 use super::style::{PURPLE, ROSE, bold, dim, fg, muted, paint};
 use super::table::{cell, styled_cell, styled_right_cell};
@@ -17,7 +17,7 @@ pub(crate) struct JarMixins {
 }
 
 /// Render the mixins declared in each JAR and the classes they target.
-pub(crate) fn render(jars: &[JarMixins], page: &Page) {
+pub(crate) fn render(jars: &[JarMixins], multi: bool, page: &Page) {
     let mut sections = Vec::new();
 
     for jar in jars {
@@ -25,22 +25,31 @@ pub(crate) fn render(jars: &[JarMixins], page: &Page) {
             continue;
         }
 
-        let separator = if sections.is_empty() {
-            Vec::new()
+        let separator = if multi {
+            file_separator_lines()
         } else {
-            vec![String::new()]
+            Vec::new()
         };
+        let count = text::count_label(jar.mixins.len(), "mixin", "mixins");
+        let mut header = Vec::new();
 
-        let mut header = vec![format!(
-            "{}  {}  {}  {}",
-            paint(bold(PURPLE), "MIXINS"),
-            paint(fg(), short_jar(&jar.label)),
-            paint(dim(), "·"),
-            paint(
-                muted(),
-                &text::count_label(jar.mixins.len(), "mixin", "mixins")
-            )
-        )];
+        if multi {
+            header.extend(file_header_lines(&jar.label));
+            header.push(format!(
+                "{}  {}",
+                paint(bold(PURPLE), "MIXINS"),
+                paint(muted(), &count)
+            ));
+        } else {
+            header.push(format!(
+                "{}  {}  {}  {}",
+                paint(bold(PURPLE), "MIXINS"),
+                paint(fg(), short_jar(&jar.label)),
+                paint(dim(), "·"),
+                paint(muted(), &count)
+            ));
+        }
+
         header.push(String::new());
 
         let rows = jar

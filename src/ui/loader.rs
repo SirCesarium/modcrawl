@@ -2,7 +2,7 @@
 
 use anstream::println;
 
-use super::labels::path_label;
+use super::labels::path_label_lines;
 use super::style::{PURPLE, bold, loader_color, loader_style, muted, paint};
 use super::table::{cell, group_label, print_plain_table, styled_cell};
 use super::text;
@@ -56,9 +56,15 @@ fn render_grouped(entries: &[(String, ModType)]) {
     for kind in distinct_types(entries) {
         group_label(kind.label(), None, loader_color(kind));
 
+        let width = text::terminal_width().map(|columns| columns.saturating_sub(2));
+
         for (file, entry_kind) in entries {
             if entry_kind == kind {
-                println!("{}", path_label(file));
+                for (index, line) in path_label_lines(file, width).iter().enumerate() {
+                    let indent = if index == 0 { "" } else { "  " };
+
+                    println!("{indent}{line}");
+                }
             }
         }
     }
