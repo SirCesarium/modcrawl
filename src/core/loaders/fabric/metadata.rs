@@ -126,6 +126,7 @@ where
 
 /// Metadata declared by a Fabric mod in `fabric.mod.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FabricModMetadata {
     /// Fabric metadata schema version.
     #[serde(rename = "schemaVersion")]
@@ -194,6 +195,7 @@ pub struct FabricModMetadata {
 
 /// Contact links declared by a Fabric mod.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FabricContact {
     /// Source repository URL.
     pub sources: Option<String>,
@@ -212,6 +214,7 @@ pub struct FabricContact {
 
 /// An embedded JAR declared in a Fabric mod's `jars` list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FabricJarEntry {
     /// Archive-relative path of the embedded JAR.
     pub file: String,

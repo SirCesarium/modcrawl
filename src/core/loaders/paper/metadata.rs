@@ -19,6 +19,7 @@ pub fn parse(input: &str) -> Result<PaperPluginMetadata> {
 
 /// A dependency configuration declared in `dependencies`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[non_exhaustive]
 pub struct PaperDependencyEntry {
     /// Load phase (`before`, `after`, `omit`).
     pub load: Option<String>,
@@ -31,6 +32,7 @@ pub struct PaperDependencyEntry {
 
 /// The `dependencies` section of a Paper plugin.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[non_exhaustive]
 pub struct PaperDependencies {
     /// Bootstrap-phase dependencies keyed by plugin name.
     #[serde(default)]
@@ -42,6 +44,7 @@ pub struct PaperDependencies {
 
 /// Metadata declared by a Paper plugin in `paper-plugin.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PaperPluginMetadata {
     /// Plugin name.
     pub name: String,

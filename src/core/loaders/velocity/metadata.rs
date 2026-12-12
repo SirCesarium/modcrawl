@@ -18,6 +18,7 @@ pub fn parse(input: &str) -> Result<VelocityPluginMetadata> {
 
 /// Metadata declared by a Velocity plugin in `velocity-plugin.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct VelocityPluginMetadata {
     /// Plugin identifier.
     pub id: String,
@@ -39,6 +40,7 @@ pub struct VelocityPluginMetadata {
 
 /// A dependency declared by a Velocity plugin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct VelocityDependency {
     /// Plugin identifier.
     pub id: String,

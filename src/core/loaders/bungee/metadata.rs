@@ -18,6 +18,7 @@ pub fn parse(input: &str) -> Result<BungeePluginMetadata> {
 
 /// Metadata declared by a `BungeeCord` plugin in `bungee.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct BungeePluginMetadata {
     /// Plugin name.
     pub name: String,

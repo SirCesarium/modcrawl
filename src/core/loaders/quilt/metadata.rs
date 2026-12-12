@@ -19,6 +19,7 @@ pub fn parse(input: &str) -> Result<QuiltModMetadata> {
 
 /// Metadata declared by a Quilt mod in `quilt.mod.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct QuiltModMetadata {
     /// Quilt metadata schema version.
     #[serde(rename = "schema_version")]
@@ -38,6 +39,7 @@ pub struct QuiltModMetadata {
 
 /// The `minecraft` block of a Quilt mod's metadata.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct QuiltMinecraft {
     /// Where the mod runs: `client`, `server`, or `*`.
     pub environment: Option<String>,
@@ -45,6 +47,7 @@ pub struct QuiltMinecraft {
 
 /// The `quilt_loader` block of a Quilt mod's metadata.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct QuiltLoader {
     /// Mod identifier.
     pub id: String,
@@ -68,6 +71,7 @@ pub struct QuiltLoader {
 
 /// Human-readable metadata nested under `quilt_loader.metadata`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct QuiltMetadataInfo {
     /// Display name.
     pub name: Option<String>,
@@ -87,6 +91,7 @@ pub struct QuiltMetadataInfo {
 
 /// Contact links declared by a Quilt mod.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct QuiltContact {
     /// Project homepage URL.
     pub homepage: Option<String>,
@@ -100,6 +105,7 @@ pub struct QuiltContact {
 /// id and optional version constraints.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum QuiltDep {
     /// A bare mod identifier with no constraints.
     Bare(String),
@@ -148,6 +154,7 @@ impl QuiltDep {
 /// strings, or the object form whose `all` key lists the required ranges.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum QuiltVersions {
     /// A single version constraint.
     One(String),
@@ -176,6 +183,7 @@ impl QuiltVersions {
 /// `license` and dependency `versions`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum StringOrList {
     /// A single string.
     One(String),

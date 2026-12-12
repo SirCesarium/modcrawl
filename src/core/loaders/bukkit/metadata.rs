@@ -18,6 +18,7 @@ pub fn parse(input: &str) -> Result<BukkitPluginMetadata> {
 
 /// Metadata declared by a Bukkit or Spigot plugin in `plugin.yml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct BukkitPluginMetadata {
     /// Plugin name.
     pub name: String,

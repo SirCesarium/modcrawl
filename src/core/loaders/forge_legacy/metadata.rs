@@ -21,6 +21,7 @@ pub type ForgeLegacyMetadata = Vec<ForgeLegacyModEntry>;
 
 /// One mod entry inside a legacy `mcmod.info` file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ForgeLegacyModEntry {
     /// Mod identifier.
     pub modid: String,

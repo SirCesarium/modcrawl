@@ -100,6 +100,7 @@ fn deps_in(value: &TomlValue) -> Vec<ModsTomlDependency> {
 
 /// Top-level metadata declared in a Forge or `NeoForge` `mods.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ModsTomlMetadata {
     /// Loader requirement string.
     #[serde(rename = "modLoader")]
@@ -147,6 +148,7 @@ pub struct ModsTomlMetadata {
 
 /// One `[[mods]]` entry inside a `mods.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ModsTomlMod {
     /// Mod identifier.
     #[serde(rename = "modId")]
@@ -185,6 +187,7 @@ pub struct ModsTomlMod {
 
 /// One dependency declaration inside a `[[dependencies.<mod>]]` table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ModsTomlDependency {
     /// Identifier of the required mod.
     #[serde(rename = "modId")]
@@ -205,6 +208,7 @@ pub struct ModsTomlDependency {
 
 /// A mixin configuration declared in a `mods.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ModsTomlMixin {
     /// Archive-relative path of the mixin configuration.
     pub config: String,

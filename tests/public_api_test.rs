@@ -5,6 +5,7 @@
 
 use modcrawl::core::metadata::VelocityPluginMetadata;
 use modcrawl::{ModHandler, ModMetadata, ModType, PluginType, Registry};
+use serde_json::from_str;
 
 struct CustomHandler;
 
@@ -17,16 +18,10 @@ impl ModHandler for CustomHandler {
         &["custom.json"]
     }
 
-    fn read_metadata(&self, _raw: &str) -> modcrawl::Result<ModMetadata> {
-        Ok(ModMetadata::Velocity(VelocityPluginMetadata {
-            id: String::from("custom"),
-            name: None,
-            version: None,
-            main: None,
-            authors: Vec::new(),
-            description: None,
-            dependencies: Vec::new(),
-        }))
+    fn read_metadata(&self, raw: &str) -> modcrawl::Result<ModMetadata> {
+        let metadata: VelocityPluginMetadata = from_str(raw)?;
+
+        Ok(ModMetadata::Velocity(metadata))
     }
 }
 
@@ -45,7 +40,7 @@ fn external_handler_can_register_and_read_metadata() {
     );
 
     let metadata = registry
-        .read_metadata(&ModType::Plugin(PluginType::Velocity), "{}")
+        .read_metadata(&ModType::Plugin(PluginType::Velocity), r#"{"id":"custom"}"#)
         .expect("custom handler must return metadata");
 
     assert_eq!(metadata.mod_type(), ModType::Plugin(PluginType::Velocity));
