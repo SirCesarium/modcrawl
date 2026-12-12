@@ -63,7 +63,7 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::default_trait_access)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::default_trait_access)]
 mod tests {
     use super::*;
     use crate::core::dep::types::DepKind;
