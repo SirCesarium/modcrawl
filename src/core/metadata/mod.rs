@@ -350,8 +350,9 @@ pub(crate) fn read_metadata_string<R: Read + Seek>(
         .read_to_end(&mut buffer)
         .map_err(Error::Io)?;
     if read > MAX_METADATA_SIZE {
-        return Err(Error::Usage(format!(
-            "metadata file \"{name}\" exceeds maximum size limit of 10 MB"
+        return Err(Error::Io(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("metadata file \"{name}\" exceeds maximum size limit of 10 MB"),
         )));
     }
     String::from_utf8(buffer).map_err(|e| Error::Io(io::Error::new(io::ErrorKind::InvalidData, e)))

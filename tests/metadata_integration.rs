@@ -378,3 +378,36 @@ fn cli_escapes_terminal_controls_but_json_keeps_the_data() {
     assert_eq!(value["name"], "before\u{1b}[2Jafter");
     assert_eq!(value["description"], "line\u{1b}[31mred");
 }
+
+#[test]
+fn oversized_metadata_is_an_input_error_not_a_usage_error() {
+    let mut state = 0x1234_5678_u64;
+    let mut padding = String::with_capacity(10 * 1024 * 1024);
+    for _ in 0..10 * 1024 * 1024 {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        padding.push(char::from(
+            b'a' + u8::try_from((state >> 33) % 26).expect("fits"),
+        ));
+    }
+    let metadata = format!(
+        r#"{{"schemaVersion":1,"id":"large","version":"1.0.0","description":"{padding}"}}"#
+    );
+    let jar = common::TempJar::from_entries(&[("fabric.mod.json", metadata.as_bytes())]);
+
+    let result = read_metadata(jar.path());
+    assert!(
+        matches!(result, Err(Error::Io(_))),
+        "oversized metadata should be an I/O error, got {result:?}"
+    );
+
+    let output = Command::new(env!("CARGO_BIN_EXE_modcrawl"))
+        .arg("metadata")
+        .arg(jar.path())
+        .output()
+        .expect("failed to run modcrawl");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("exceeds maximum size"), "{stderr}");
+}
