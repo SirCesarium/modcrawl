@@ -151,15 +151,21 @@ impl QuiltDep {
 }
 
 /// Version constraints for a Quilt dependency: a single string, a list of
-/// strings, or the object form whose `all` key lists the required ranges.
+/// strings, or the object form with `any` or `all`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 #[non_exhaustive]
 pub enum QuiltVersions {
     /// A single version constraint.
     One(String),
-    /// A list of acceptable version constraints.
+    /// A list of acceptable version constraints. Deprecated in the Quilt
+    /// specification and equivalent to `any`.
     Many(Vec<String>),
+    /// The object form where any listed constraint is acceptable.
+    Any {
+        /// Alternative constraints, at least one of which must hold.
+        any: Vec<String>,
+    },
     /// The object form with an `all` list of constraints.
     All {
         /// Every constraint that must hold.
@@ -168,13 +174,17 @@ pub enum QuiltVersions {
 }
 
 impl QuiltVersions {
-    /// Joins every version constraint into one display string.
+    /// Joins every version constraint into a display string.
+    ///
+    /// Alternatives use ` | ` so [`VersionRange`](crate::VersionRange) keeps
+    /// them raw. `all` constraints use a space, forming a conjunction that the
+    /// parser can turn into bounds.
     #[must_use]
     pub fn join(&self) -> String {
         match self {
             Self::One(s) => s.clone(),
-            Self::Many(v) => v.join(" | "),
-            Self::All { all } => all.join(" | "),
+            Self::Many(v) | Self::Any { any: v } => v.join(" | "),
+            Self::All { all } => all.join(" "),
         }
     }
 }

@@ -51,12 +51,54 @@ mod tests {
         assert_eq!(deps[1].name, "minecraft");
         assert_eq!(deps[1].kind, DepKind::Required);
         assert_eq!(deps[1].version_range.raw.as_deref(), Some(">=1.20 | <1.21"));
+        assert_eq!(deps[1].version_range.min, None);
+        assert_eq!(deps[1].version_range.max, None);
         assert_eq!(deps[2].name, "java");
         assert_eq!(deps[2].kind, DepKind::Required);
         assert_eq!(deps[2].version_range.min.as_deref(), Some("17"));
+        assert_eq!(deps[2].version_range.max, None);
         assert_eq!(deps[3].name, "bare_dep");
         assert_eq!(deps[3].kind, DepKind::Required);
         assert_eq!(deps[3].version_range.raw, None);
+    }
+
+    #[test]
+    fn extract_any_versions_are_raw_only() {
+        let json = r#"{
+            "schema_version": 1,
+            "quilt_loader": {
+                "id": "testmod",
+                "version": "1.0.0",
+                "depends": [
+                    {"id": "minecraft", "versions": {"any": [">=1.20", "<1.21"]}}
+                ]
+            }
+        }"#;
+        let deps = extract(json).unwrap();
+        assert_eq!(deps.len(), 1);
+        assert_eq!(deps[0].version_range.raw.as_deref(), Some(">=1.20 | <1.21"));
+        assert_eq!(deps[0].version_range.min, None);
+        assert_eq!(deps[0].version_range.max, None);
+    }
+
+    #[test]
+    fn extract_all_versions_intersect_bounds() {
+        let json = r#"{
+            "schema_version": 1,
+            "quilt_loader": {
+                "id": "testmod",
+                "version": "1.0.0",
+                "depends": [
+                    {"id": "minecraft", "versions": {"all": [">=1.20", "<1.21"]}}
+                ]
+            }
+        }"#;
+        let deps = extract(json).unwrap();
+        assert_eq!(deps.len(), 1);
+        assert_eq!(deps[0].version_range.raw.as_deref(), Some(">=1.20 <1.21"));
+        assert_eq!(deps[0].version_range.min.as_deref(), Some("1.20"));
+        assert_eq!(deps[0].version_range.max.as_deref(), Some("1.21"));
+        assert!(!deps[0].version_range.max_inclusive);
     }
 
     #[test]
