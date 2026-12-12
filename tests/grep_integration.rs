@@ -39,6 +39,29 @@ fn each_match_is_one_row_in_a_flat_table() {
 }
 
 #[test]
+fn per_page_paginates_the_text_output() {
+    let jar = common::demo_class_jar();
+    let stdout = grep(&["Test", path_of(&jar), "--per-page", "1"]);
+
+    // Title, blank line, table header, one match, blank line, and the footer.
+    assert_eq!(stdout.lines().count(), 6);
+    assert!(stdout.contains("Page 1/2"), "got {stdout:?}");
+    assert!(stdout.contains("1-1 of 2 matches"), "got {stdout:?}");
+    assert!(stdout.contains("next: --page 2"), "got {stdout:?}");
+}
+
+#[test]
+fn page_past_the_end_clamps_to_the_last_page() {
+    let jar = common::demo_class_jar();
+    let stdout = grep(&["Test", path_of(&jar), "--per-page", "1", "--page", "9"]);
+
+    assert!(stdout.contains("Page 2/2"), "got {stdout:?}");
+    assert!(stdout.contains("2-2 of 2 matches"), "got {stdout:?}");
+    assert!(stdout.contains("prev: --page 1"), "got {stdout:?}");
+    assert!(!stdout.contains("next:"), "got {stdout:?}");
+}
+
+#[test]
 fn limit_caps_matches_per_jar() {
     let jar = common::demo_class_jar();
     let stdout = grep(&["Test", path_of(&jar), "--limit", "1"]);

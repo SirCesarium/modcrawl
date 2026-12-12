@@ -6,10 +6,13 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile;
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// Rows per page before the listing is split.
+const PER_PAGE: usize = 20;
 
 /// Arguments for the `classes` command.
 #[derive(ClapArgs)]
@@ -31,6 +34,10 @@ pub struct Args {
         help = "Fail if any class file cannot be parsed instead of skipping it"
     )]
     pub strict: bool,
+
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -88,7 +95,9 @@ pub fn run(args: &Args) -> Result<()> {
     if args.json {
         println!("{}", to_string_pretty(&all_entries)?);
     } else {
-        let page = ui::Page::all();
+        let total: usize = jars.iter().map(|jar| jar.classes.len()).sum();
+        let page = args.page.resolve(total, PER_PAGE);
+
         ui::render_classes(&jars, multi, &page);
     }
 
@@ -135,6 +144,7 @@ mod tests {
             path: vec![path.clone()],
             json: false,
             strict: true,
+            page: PageArgs::default(),
             scan: ScanArgs::default(),
         };
         let result = run(&args);

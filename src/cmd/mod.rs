@@ -30,6 +30,7 @@ use std::thread;
 use clap::{Args as ClapArgs, Parser, Subcommand};
 
 use crate::error::{Error, Result};
+use crate::ui::Page;
 
 /// Top-level command-line interface.
 #[derive(Parser)]
@@ -163,6 +164,40 @@ impl ScanArgs {
             depth: self.depth,
             exclude: self.exclude.clone(),
         }
+    }
+}
+
+/// Paging flags shared by commands whose text output can exceed a screen.
+///
+/// Flatten this into a command's `Args` with `#[command(flatten)]`.
+#[derive(ClapArgs, Default)]
+pub(crate) struct PageArgs {
+    /// Page to print, starting at 1
+    #[arg(long, value_name = "N")]
+    pub page: Option<NonZeroUsize>,
+
+    /// Maximum rows or JAR reports per page
+    #[arg(long, value_name = "N")]
+    pub per_page: Option<NonZeroUsize>,
+
+    /// Print every entry on one page
+    #[arg(long)]
+    pub no_paging: bool,
+}
+
+impl PageArgs {
+    /// Resolve the requested page for `total` entries. Pagination stays off
+    /// while the complete output fits on one page, and in a pipe unless a
+    /// paging flag was passed.
+    pub(crate) fn resolve(&self, total: usize, default_per_page: usize) -> Page {
+        Page::resolve(
+            total,
+            default_per_page,
+            self.page,
+            self.per_page,
+            self.no_paging,
+            io::stdout().is_terminal(),
+        )
     }
 }
 
@@ -746,6 +781,7 @@ mod tests {
             path: vec![missing],
             include_jar_in_jar: false,
             json: false,
+            page: PageArgs::default(),
             scan: ScanArgs::default(),
         };
         assert!(matches!(dep::run(&args), Err(Error::Failed)));

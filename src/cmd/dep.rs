@@ -6,10 +6,13 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::dep;
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// JAR reports per page before the listing is split.
+const PER_PAGE: usize = 8;
 
 /// Arguments for the `dep` command.
 #[derive(ClapArgs)]
@@ -32,6 +35,10 @@ pub struct Args {
         help = "Output dependencies as JSON instead of human-readable text"
     )]
     pub json: bool,
+
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -82,7 +89,9 @@ pub fn run(args: &Args) -> Result<()> {
             println!("{}", to_string_pretty(report)?);
         }
     } else {
-        for (index, (label, report)) in reports.iter().enumerate() {
+        let page = args.page.resolve(reports.len(), PER_PAGE);
+
+        for (index, (label, report)) in reports[page.start()..page.end()].iter().enumerate() {
             if multi {
                 if index > 0 {
                     ui::file_separator();
@@ -93,6 +102,8 @@ pub fn run(args: &Args) -> Result<()> {
 
             ui::render_deps(report, args.include_jar_in_jar);
         }
+
+        page.footer("JAR", "JARs");
     }
 
     if failed {

@@ -6,10 +6,13 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::{json, to_string_pretty};
 
-use crate::cmd::{ScanArgs, collect_sources, map_parallel};
-use crate::core::classfile::{ClassIndex, group_conflicts};
+use crate::cmd::{PageArgs, ScanArgs, collect_sources, map_parallel};
+use crate::core::classfile::{ClassIndex, ConflictEntry, group_conflicts};
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// Rows per page before a duplicate table is split.
+const PER_PAGE: usize = 25;
 
 /// Arguments for the `dupes` command.
 #[derive(ClapArgs)]
@@ -49,6 +52,10 @@ pub struct Args {
         help = "Also list duplicates whose copies are byte-identical"
     )]
     pub all: bool,
+
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -136,10 +143,25 @@ pub fn run(args: &Args) -> Result<()> {
         if !failed {
             ui::no_results("No duplicate classes found.");
         }
-    } else {
-        let page = ui::Page::all();
+    } else if args.by_class {
+        let rows = entries
+            .iter()
+            .filter(|entry| args.all || entry.differs)
+            .count();
+        let page = args.page.resolve(rows, PER_PAGE);
 
-        ui::render_dupes(&entries, args.by_class, args.all, &page);
+        ui::render_dupes(&entries, None, true, args.all, &page);
+    } else {
+        let mut pairs = group_conflicts(&entries);
+        sort_pairs(&mut pairs);
+
+        let rows = pairs
+            .iter()
+            .filter(|pair| args.all || pair.differing_classes > 0)
+            .count();
+        let page = args.page.resolve(rows, PER_PAGE);
+
+        ui::render_dupes(&entries, Some(&pairs), false, args.all, &page);
     }
 
     if failed {
@@ -147,4 +169,15 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Worst pairs first: most differing classes, then the largest overlap.
+fn sort_pairs(pairs: &mut [ConflictEntry]) {
+    pairs.sort_by(|a, b| {
+        b.differing_classes
+            .cmp(&a.differing_classes)
+            .then_with(|| b.classes.len().cmp(&a.classes.len()))
+            .then_with(|| a.file_a.cmp(&b.file_a))
+            .then_with(|| a.file_b.cmp(&b.file_b))
+    });
 }

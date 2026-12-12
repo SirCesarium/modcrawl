@@ -6,10 +6,13 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::metadata::{read_metadata, read_metadata_reader};
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// JAR reports per page before the listing is split.
+const PER_PAGE: usize = 4;
 
 /// Arguments for the `metadata` command.
 #[derive(ClapArgs)]
@@ -20,6 +23,10 @@ pub struct Args {
 
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
+
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -68,7 +75,9 @@ pub fn run(args: &Args) -> Result<()> {
             println!("{}", to_string_pretty(meta)?);
         }
     } else {
-        for (index, (label, meta)) in reports.iter().enumerate() {
+        let page = args.page.resolve(reports.len(), PER_PAGE);
+
+        for (index, (label, meta)) in reports[page.start()..page.end()].iter().enumerate() {
             if multi {
                 if index > 0 {
                     ui::file_separator();
@@ -79,6 +88,8 @@ pub fn run(args: &Args) -> Result<()> {
 
             ui::render_metadata(meta);
         }
+
+        page.footer("JAR", "JARs");
     }
 
     if failed {

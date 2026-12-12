@@ -90,6 +90,28 @@ fn classes_jar(count: usize) -> common::TempJar {
 }
 
 #[test]
+fn pagination_splits_a_long_class_list() {
+    let jar = classes_jar(21);
+
+    let first = run(&["classes", path_of(&jar), "--per-page", "20"]);
+    assert!(first.status.success());
+    let stdout = String::from_utf8_lossy(&first.stdout);
+    assert!(stdout.contains("Page 1/2"), "{stdout}");
+    assert!(stdout.contains("1-20 of 21 classes"), "{stdout}");
+    assert!(stdout.contains("com/example/Class00.class"), "{stdout}");
+    assert!(!stdout.contains("com/example/Class20.class"), "{stdout}");
+    assert!(stdout.contains("next: --page 2"), "{stdout}");
+
+    let second = run(&["classes", path_of(&jar), "--page", "2"]);
+    let stdout = String::from_utf8_lossy(&second.stdout);
+    assert!(stdout.contains("Page 2/2"), "{stdout}");
+    assert!(stdout.contains("21-21 of 21 classes"), "{stdout}");
+    assert!(stdout.contains("com/example/Class20.class"), "{stdout}");
+    assert!(!stdout.contains("com/example/Class00.class"), "{stdout}");
+    assert!(stdout.contains("prev: --page 1"), "{stdout}");
+}
+
+#[test]
 fn a_rule_separates_jar_blocks_but_never_starts_the_output() {
     let first = classes_jar(2);
     let second = classes_jar(2);
@@ -103,4 +125,32 @@ fn a_rule_separates_jar_blocks_but_never_starts_the_output() {
         1,
         "{stdout}"
     );
+
+    let output = run(&[
+        "classes",
+        path_of(&first),
+        path_of(&second),
+        "--per-page",
+        "2",
+        "--page",
+        "2",
+    ]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(stdout.starts_with("[ "), "{stdout}");
+    assert!(
+        !stdout.lines().any(|line| line.starts_with('─')),
+        "a page that starts a block needs no leading rule: {stdout}"
+    );
+}
+
+#[test]
+fn no_paging_prints_the_whole_list() {
+    let jar = classes_jar(21);
+    let output = run(&["classes", path_of(&jar), "--no-paging"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(!stdout.contains("Page "), "{stdout}");
+    assert!(stdout.contains("com/example/Class00.class"), "{stdout}");
+    assert!(stdout.contains("com/example/Class20.class"), "{stdout}");
 }

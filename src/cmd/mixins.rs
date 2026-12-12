@@ -7,12 +7,15 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile::{
     self, group_mixin_conflicts, group_mixin_overlaps, group_mixin_pairs,
 };
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// Rows per page before a mixin table is split.
+const PER_PAGE: usize = 25;
 
 /// Arguments for the `mixins` command.
 #[derive(ClapArgs)]
@@ -59,6 +62,10 @@ pub struct Args {
         help = "Fail if any class file cannot be parsed instead of skipping it"
     )]
     pub strict: bool,
+
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
 
     /// Shared file-selection and filtering options.
     #[command(flatten)]
@@ -155,7 +162,7 @@ pub fn run(args: &Args) -> Result<()> {
     } else if total_entries == 0 && !sources.is_empty() && !failed {
         ui::no_results("No mixins found.");
     } else {
-        let page = ui::Page::all();
+        let page = args.page.resolve(total_entries, PER_PAGE);
         ui::render_mixins(&jars, &page);
     }
 
@@ -191,7 +198,7 @@ fn render_overlaps(args: &Args, labelled: &[(String, classfile::MixinEntry)]) ->
                 );
             }
         } else {
-            let page = ui::Page::all();
+            let page = args.page.resolve(pairs.len(), PER_PAGE);
             ui::render_mixin_pairs(&pairs, &page);
         }
     } else if args.json {
@@ -201,7 +208,8 @@ fn render_overlaps(args: &Args, labelled: &[(String, classfile::MixinEntry)]) ->
             println!("{}", overlap.target);
         }
     } else {
-        let page = ui::Page::all();
+        let rows: usize = overlaps.iter().map(|overlap| overlap.mixins.len()).sum();
+        let page = args.page.resolve(rows, PER_PAGE);
         ui::render_mixin_overlaps(&overlaps, &page);
     }
 
@@ -281,7 +289,11 @@ fn run_conflicts(args: &Args, sources: &[Source]) -> Result<()> {
             println!("{}#{}", conflict.target, conflict.method);
         }
     } else {
-        let page = ui::Page::all();
+        let rows: usize = conflicts
+            .iter()
+            .map(|conflict| conflict.injections.len())
+            .sum();
+        let page = args.page.resolve(rows, PER_PAGE);
         ui::render_mixin_conflicts(&conflicts, &page);
     }
 
@@ -332,6 +344,7 @@ mod tests {
             pairs: false,
             conflicts: false,
             strict: true,
+            page: PageArgs::default(),
             scan: ScanArgs::default(),
         };
         let result = run(&args);
@@ -356,6 +369,7 @@ mod tests {
             pairs: false,
             conflicts: false,
             strict: false,
+            page: PageArgs::default(),
             scan: ScanArgs::default(),
         };
         assert!(run(&args).is_ok());

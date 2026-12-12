@@ -7,10 +7,13 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
 use crate::core::classfile::{self, GrepMatch};
 use crate::error::{Error, Result};
 use crate::ui;
+
+/// Rows per page before the match table is split.
+const PER_PAGE: usize = 40;
 
 /// Arguments for the `grep` command.
 #[derive(ClapArgs)]
@@ -52,6 +55,10 @@ pub struct Args {
     )]
     pub strict: bool,
 
+    /// Paging options for long text output.
+    #[command(flatten)]
+    pub page: PageArgs,
+
     /// Shared file-selection and filtering options.
     #[command(flatten)]
     pub scan: ScanArgs,
@@ -66,6 +73,7 @@ pub fn run(args: &Args) -> Result<()> {
     let sources = collect_sources(&args.path, &args.scan.options())?;
     let multi = sources.len() > 1;
     let mut total_found = 0usize;
+    let mut total_shown = 0usize;
     let mut all_matches = Vec::new();
     let mut jars = Vec::new();
     let mut skipped = 0usize;
@@ -128,6 +136,7 @@ pub fn run(args: &Args) -> Result<()> {
         } else {
             let mut matches = matches;
             matches.truncate(shown);
+            total_shown += matches.len();
 
             if !matches.is_empty() || hidden > 0 {
                 jars.push(ui::JarMatches {
@@ -147,7 +156,7 @@ pub fn run(args: &Args) -> Result<()> {
             args.pattern
         ));
     } else if !args.quiet {
-        let page = ui::Page::all();
+        let page = args.page.resolve(total_shown, PER_PAGE);
 
         ui::render_grep(&jars, multi, &page);
     }
@@ -229,6 +238,7 @@ mod tests {
             json: true,
             limit: None,
             strict,
+            page: PageArgs::default(),
             scan: ScanArgs::default(),
         }
     }

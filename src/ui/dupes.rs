@@ -7,13 +7,20 @@ use super::page::{Page, Section, render_table};
 use super::style::{AMBER, RED, bold, dim, muted, paint};
 use super::table::{Cell, cell, styled_cell, styled_right_cell};
 use super::text;
-use crate::core::classfile::{ConflictEntry, DupEntry, group_conflicts};
+use crate::core::classfile::{ConflictEntry, DupEntry};
 
 /// Render duplicates, grouped by file pair or by class.
 ///
 /// By default only pairs whose bytes differ are shown; `all` includes the
-/// byte-identical copies, which rarely need attention.
-pub(crate) fn render(entries: &[DupEntry], by_class: bool, all: bool, page: &Page) {
+/// byte-identical copies, which rarely need attention. The caller groups and
+/// sorts the pairs once for both the page count and the table.
+pub(crate) fn render(
+    entries: &[DupEntry],
+    pairs: Option<&[ConflictEntry]>,
+    by_class: bool,
+    all: bool,
+    page: &Page,
+) {
     if entries.is_empty() {
         no_results("No duplicate classes found.");
         return;
@@ -22,7 +29,7 @@ pub(crate) fn render(entries: &[DupEntry], by_class: bool, all: bool, page: &Pag
     if by_class {
         render_by_class(entries, all, page);
     } else {
-        render_pairs(entries, all, page);
+        render_pairs(entries, pairs.unwrap_or(&[]), all, page);
     }
 }
 
@@ -73,9 +80,9 @@ fn render_by_class(entries: &[DupEntry], all: bool, page: &Page) {
 }
 
 /// `FILE A / FILE B / STATE / SHARED / DIFFER` — one row per pair, worst first.
-fn render_pairs(entries: &[DupEntry], all: bool, page: &Page) {
-    let mut pairs: Vec<ConflictEntry> = group_conflicts(entries)
-        .into_iter()
+fn render_pairs(entries: &[DupEntry], pairs: &[ConflictEntry], all: bool, page: &Page) {
+    let pairs: Vec<&ConflictEntry> = pairs
+        .iter()
         .filter(|pair| all || pair.differing_classes > 0)
         .collect();
 
@@ -83,14 +90,6 @@ fn render_pairs(entries: &[DupEntry], all: bool, page: &Page) {
         print_hidden(entries);
         return;
     }
-
-    pairs.sort_by(|a, b| {
-        b.differing_classes
-            .cmp(&a.differing_classes)
-            .then_with(|| b.classes.len().cmp(&a.classes.len()))
-            .then_with(|| a.file_a.cmp(&b.file_a))
-            .then_with(|| a.file_b.cmp(&b.file_b))
-    });
 
     let shared: usize = pairs.iter().map(|pair| pair.classes.len()).sum();
     let differing: usize = pairs.iter().map(|pair| pair.differing_classes).sum();
@@ -176,6 +175,7 @@ fn differ_style(count: usize) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::classfile::group_conflicts;
 
     #[test]
     fn conflicts_never_pair_a_file_with_itself() {
