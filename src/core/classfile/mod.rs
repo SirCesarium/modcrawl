@@ -30,6 +30,7 @@ pub use dupes::{
     ConflictEntry, DupEntry, find_duplicates, find_duplicates_buffers, group_conflicts,
 };
 pub use grep::{GrepMatch, grep, grep_reader, scan_grep, scan_grep_reader};
+#[cfg(any(feature = "cli", test))]
 pub(crate) use grep::{scan_grep_complete, scan_grep_complete_reader};
 pub use list::{ClassEntry, list_classes, list_classes_reader, scan_classes, scan_classes_reader};
 pub use mixins::{
@@ -39,6 +40,7 @@ pub use mixins::{
     mixins, mixins_reader, scan_mixin_injections, scan_mixin_injections_reader, scan_mixins,
     scan_mixins_reader,
 };
+#[cfg(any(feature = "cli", test))]
 pub(crate) use mixins::{
     scan_mixin_injections_complete, scan_mixin_injections_complete_reader, scan_mixins_complete,
     scan_mixins_complete_reader,

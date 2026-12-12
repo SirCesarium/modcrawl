@@ -69,6 +69,7 @@ impl GraphBuilder {
     }
 
     /// Append a node built by [`Self::node_from_path`].
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn push(&mut self, node: ModNode) {
         self.nodes.push(node);
     }

@@ -282,6 +282,7 @@ pub fn scan_mixins(path: &Path) -> Result<ClassScan<MixinEntry>> {
 /// # Errors
 ///
 /// Returns an error if the JAR cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_mixins_complete(path: &Path) -> Result<ClassScan<MixinEntry>> {
     let mut manager = ZipManager::new(path)?;
     mixins_impl(&mut manager, false)
@@ -305,6 +306,7 @@ pub fn scan_mixins_reader<R: Read>(reader: &mut R) -> Result<ClassScan<MixinEntr
 /// # Errors
 ///
 /// Returns an error if the archive cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_mixins_complete_reader<R: Read>(
     reader: &mut R,
 ) -> Result<ClassScan<MixinEntry>> {
@@ -331,6 +333,7 @@ pub fn scan_mixin_injections(path: &Path) -> Result<ClassScan<MixinInjection>> {
 /// # Errors
 ///
 /// Returns an error if the JAR cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_mixin_injections_complete(path: &Path) -> Result<ClassScan<MixinInjection>> {
     let mut manager = ZipManager::new(path)?;
     mixin_injections_impl(&mut manager, false)
@@ -352,6 +355,7 @@ pub fn scan_mixin_injections_reader<R: Read>(reader: &mut R) -> Result<ClassScan
 /// # Errors
 ///
 /// Returns an error if the archive cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_mixin_injections_complete_reader<R: Read>(
     reader: &mut R,
 ) -> Result<ClassScan<MixinInjection>> {

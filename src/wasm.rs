@@ -219,7 +219,6 @@ pub fn mixin_overlaps_json(names: Vec<String>, jars: &js_sys::Array) -> StdResul
     )
 }
 
-/// Find duplicate class entries across multiple ZIP/JAR byte buffers,
 /// Find duplicate classes across multiple in-memory JARs and return JSON.
 ///
 /// `names` and `jars` are parallel arrays: `names[i]` labels `jars[i]`.

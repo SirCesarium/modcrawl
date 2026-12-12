@@ -29,7 +29,7 @@ pub struct DupEntry {
 impl DupEntry {
     /// Creates an entry from a class name and the JARs that contain it.
     ///
-    /// The entry starts as identical-only; [`ClassIndex`] fills the
+    /// The entry starts as identical-only; duplicate detection fills the
     /// fingerprint data when it assembles real results.
     #[must_use]
     pub fn new(class_name: impl Into<String>, files: Vec<String>) -> Self {
@@ -191,6 +191,7 @@ impl ClassIndex {
     ///
     /// Merging in input order keeps each class's holder list in the same order
     /// a single serial pass would produce.
+    #[cfg(any(feature = "cli", test))]
     pub(crate) fn merge(&mut self, other: Self) {
         for (class_name, incoming) in other.classes {
             let known = self.classes.entry(class_name).or_default();

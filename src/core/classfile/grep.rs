@@ -63,6 +63,7 @@ pub fn scan_grep(path: &Path, pattern: &str) -> Result<ClassScan<GrepMatch>> {
 /// # Errors
 ///
 /// Returns an error if the JAR cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_grep_complete(path: &Path, pattern: &str) -> Result<ClassScan<GrepMatch>> {
     let mut manager = ZipManager::new(path)?;
     grep_impl(&mut manager, pattern, false)
@@ -84,6 +85,7 @@ pub fn scan_grep_reader<R: Read>(reader: &mut R, pattern: &str) -> Result<ClassS
 /// # Errors
 ///
 /// Returns an error if the archive cannot be read.
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn scan_grep_complete_reader<R: Read>(
     reader: &mut R,
     pattern: &str,
