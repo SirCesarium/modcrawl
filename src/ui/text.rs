@@ -1,5 +1,6 @@
 //! Display width, padding, and wrapping for the human-readable renderers.
 
+use std::borrow::Cow;
 use std::io::{self, IsTerminal};
 use std::mem;
 
@@ -43,6 +44,30 @@ pub(crate) fn pad_left(text: &str, columns: usize) -> String {
     padded.push_str(text);
 
     padded
+}
+
+/// Replace terminal control characters with the Unicode replacement character.
+///
+/// Newlines are preserved so multi-line descriptions keep their shape. Without
+/// this, a JAR can embed escape sequences that clear the screen or spoof rows
+/// when the output is shown on a terminal.
+#[must_use]
+pub(crate) fn sanitize(text: &str) -> Cow<'_, str> {
+    if !text.chars().any(|c| c.is_control() && c != '\n') {
+        return Cow::Borrowed(text);
+    }
+
+    Cow::Owned(
+        text.chars()
+            .map(|c| {
+                if c == '\n' || !c.is_control() {
+                    c
+                } else {
+                    '\u{FFFD}'
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Break `text` into lines of at most `columns` display columns.
@@ -170,5 +195,20 @@ mod tests {
     #[test]
     fn a_narrow_terminal_still_wraps_at_spaces() {
         assert_eq!(wrap("aa bb", 2), ["aa", "bb"]);
+    }
+
+    #[test]
+    fn control_characters_become_visible_replacements() {
+        let sanitized = sanitize("safe\u{1b}[2J\u{7}text\r\nnext\tline");
+
+        assert_eq!(
+            sanitized,
+            "safe\u{FFFD}[2J\u{FFFD}text\u{FFFD}\nnext\u{FFFD}line"
+        );
+    }
+
+    #[test]
+    fn text_without_controls_is_not_copied() {
+        assert!(matches!(sanitize("plain text"), Cow::Borrowed(_)));
     }
 }

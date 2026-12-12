@@ -3,6 +3,7 @@
 
 use anstyle::{AnsiColor, Color, Style};
 
+use super::text;
 use crate::core::dep::types::DepKind;
 use crate::core::detect_mod_type::{ModType, PluginType};
 use crate::core::side::Side;
@@ -121,12 +122,28 @@ pub(crate) fn link() -> Style {
     Style::new().fg_color(Some(PURPLE_SOFT)).underline()
 }
 
-/// Wrap `text` in `style`. A plain style emits nothing, so `anstream` stripping
-/// on piped output needs no branch here.
+/// Wrap `text` in `style`, replacing terminal control characters first. A plain
+/// style emits nothing, so `anstream` stripping on piped output needs no branch
+/// here.
 pub(crate) fn paint(style: Style, text: &str) -> String {
+    let text = text::sanitize(text);
+
     if style.is_plain() {
-        text.to_string()
+        text.into_owned()
     } else {
         format!("{style}{text}{style:#}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn painted_data_cannot_emit_terminal_sequences() {
+        let painted = paint(Style::new().bold(), "before\u{1b}[2Jafter");
+
+        assert!(!painted.contains("\u{1b}[2J"));
+        assert!(painted.contains("before\u{FFFD}[2Jafter"));
     }
 }

@@ -96,7 +96,9 @@ pub(crate) fn skipped_classes(path: &str, skipped: &[SkippedClass]) {
     );
 
     for class in skipped {
-        eprintln!("  {}: {}", paint(dim(), &class.name), class.reason);
+        let reason = text::sanitize(&class.reason);
+
+        eprintln!("  {}: {reason}", paint(dim(), &class.name));
     }
 }
 

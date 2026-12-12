@@ -31,7 +31,7 @@ pub(crate) fn cell(text: &str) -> Cell {
 /// A cell painted with `style`.
 pub(crate) fn styled_cell(style: Style, text: &str) -> Cell {
     Cell {
-        text: text.to_owned(),
+        text: text::sanitize(text).into_owned(),
         style,
         align: Align::Left,
     }
@@ -40,7 +40,7 @@ pub(crate) fn styled_cell(style: Style, text: &str) -> Cell {
 /// A cell painted with `style` and aligned to the right edge of its column.
 pub(crate) fn styled_right_cell(style: Style, text: &str) -> Cell {
     Cell {
-        text: text.to_owned(),
+        text: text::sanitize(text).into_owned(),
         style,
         align: Align::Right,
     }

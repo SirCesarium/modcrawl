@@ -340,3 +340,41 @@ fn cli_groups_fields_and_separates_several_jars() {
     assert!(stdout.contains("─"), "{stdout}");
     assert!(stdout.contains("[ "), "{stdout}");
 }
+
+#[test]
+fn cli_escapes_terminal_controls_but_json_keeps_the_data() {
+    let metadata = serde_json::json!({
+        "schemaVersion": 1,
+        "id": "escape",
+        "version": "1.0.0",
+        "name": "before\u{1b}[2Jafter",
+        "description": "line\u{1b}[31mred"
+    })
+    .to_string();
+    let jar = common::TempJar::from_entries(&[("fabric.mod.json", metadata.as_bytes())]);
+
+    let human = Command::new(env!("CARGO_BIN_EXE_modcrawl"))
+        .arg("metadata")
+        .arg(jar.path())
+        .output()
+        .expect("failed to run modcrawl");
+    assert!(
+        human.status.success(),
+        "{}",
+        String::from_utf8_lossy(&human.stderr)
+    );
+    let stdout = String::from_utf8(human.stdout).expect("stdout is not utf-8");
+    assert!(!stdout.contains('\u{1b}'), "{stdout}");
+    assert!(stdout.contains('\u{FFFD}'), "{stdout}");
+
+    let json = Command::new(env!("CARGO_BIN_EXE_modcrawl"))
+        .args(["metadata", "--json"])
+        .arg(jar.path())
+        .output()
+        .expect("failed to run modcrawl");
+    assert!(json.status.success());
+    let value: serde_json::Value =
+        serde_json::from_slice(&json.stdout).expect("stdout is not valid JSON");
+    assert_eq!(value["name"], "before\u{1b}[2Jafter");
+    assert_eq!(value["description"], "line\u{1b}[31mred");
+}

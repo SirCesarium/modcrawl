@@ -41,7 +41,7 @@ struct Block {
 /// Render one JAR's metadata. `mods.toml` and `mcmod.info` can declare several
 /// entries in one file; each becomes its own block.
 pub(crate) fn render(meta: &ModMetadata) {
-    let blocks = match meta {
+    let mut blocks = match meta {
         ModMetadata::Fabric(m) => json::fabric(m),
         ModMetadata::Quilt(m) => json::quilt(m),
         ModMetadata::ForgeLegacy(entries) => forge::forge_legacy(entries),
@@ -53,12 +53,35 @@ pub(crate) fn render(meta: &ModMetadata) {
         ModMetadata::Velocity(m) => velocity::velocity(m),
     };
 
+    for block in &mut blocks {
+        sanitize_block(block);
+    }
+
     for (i, block) in blocks.iter().enumerate() {
         if i > 0 {
             println!();
         }
 
         print_block(block);
+    }
+}
+
+/// Replace terminal control characters in every archive-provided string before
+/// the renderer measures column widths.
+fn sanitize_block(block: &mut Block) {
+    block.title = text::sanitize(&block.title).into_owned();
+
+    for Field(_, value) in &mut block.fields {
+        *value = text::sanitize(value).into_owned();
+    }
+
+    for dep in &mut block.depends {
+        dep.name = text::sanitize(&dep.name).into_owned();
+        dep.version = text::sanitize(&dep.version).into_owned();
+
+        if let Some(side) = &mut dep.side {
+            *side = text::sanitize(side).into_owned();
+        }
     }
 }
 
