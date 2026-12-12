@@ -216,22 +216,28 @@ modcrawl filter mods/ --loader neoforge --paths
 The default output is a table:
 
 ```text
-FILE                              TYPE    SIDE
-╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
-mods/sodium.jar                   Fabric  client
-mods/appleskin.jar                Fabric  both
-mods/create.jar                   NeoForge both
+MATCHED  3 files
+
+FILE                 TYPE      SIDE
+mods/sodium.jar      Fabric    client
+mods/appleskin.jar   Fabric    both
+mods/create.jar      NeoForge  both
 ```
 
-When any predicate beyond loader and side is active, a `MATCH` column lists the
-reason each JAR matched:
+When any predicate beyond loader and side is active, `KIND` and `VALUE` carry
+the reason and the file repeats once per reason:
 
 ```text
-FILE                 TYPE    SIDE    MATCH
-╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
-mods/sodium.jar      Fabric  client  has_mixins=mixins
-mods/indium.jar      Fabric  client  depends_on=sodium
+MATCHED  2 files
+
+FILE             TYPE    SIDE    KIND         VALUE
+mods/indium.jar  Fabric  client  missing dep  fabric-renderer-api-v1
+mods/indium.jar  Fabric  client  missing dep  sodium
+mods/iris.jar    Fabric  client  missing dep  sodium
 ```
+
+Missing and incompatible findings are red; every other reason is secondary
+text.
 
 When nothing matches, the table is empty and a note is written to standard
 error. `--paths`, `--print0`, and `--exec` stay silent when there is no match.

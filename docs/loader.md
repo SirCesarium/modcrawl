@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Loaders"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-11 UTC-4"
 ---
 
 `loader` reads the files that identify a mod or plugin and prints the platform
@@ -19,6 +19,7 @@ Use it first when a JAR is not loading, or when a folder still mixes platforms.
 ```bash
 modcrawl loader MyMod.jar
 modcrawl loader mods/
+modcrawl loader mods/ --flat
 modcrawl loader mods/ --json
 ```
 
@@ -26,8 +27,12 @@ modcrawl loader mods/ --json
 
 ## Options
 
-`loader` has no options of its own. It accepts `-j, --json` and the scanning
-options shared by every command; see [`commands`](/docs/commands).
+| Option   | Meaning                                               |
+| -------- | ----------------------------------------------------- |
+| `--flat` | Print one row per JAR instead of grouping by loader.  |
+
+`loader` also accepts `-j, --json` and the scanning options shared by every
+command; see [`commands`](/docs/commands).
 
 ## Detection
 
@@ -66,13 +71,30 @@ modcrawl loader appleskin-fabric-mc1.20.1-2.5.2.jar
 Fabric
 ```
 
-A directory, or several paths, prints a table:
+A directory, or several paths, groups the JARs by loader:
 
 ```text
-FILE                              TYPE
-mods/appleskin.jar                Fabric
-mods/create.jar                   NeoForge
-mods/chunky.jar                   Bukkit
+LOADERS  grouped by type
+
+FABRIC
+mods/appleskin.jar
+
+NEOFORGE
+mods/create.jar
+
+BUKKIT
+mods/chunky.jar
+```
+
+`--flat` keeps one row per JAR:
+
+```text
+LOADERS  3 files
+
+TYPE      FILE
+Fabric    mods/appleskin.jar
+NeoForge  mods/create.jar
+Bukkit    mods/chunky.jar
 ```
 
 Several JAR archives concatenated on standard input are numbered:

@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Class files"
 section: "Analysis"
-updated: "2026-12-11 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 `dupes` finds `.class` entries that appear in more than one JAR. It compares the
@@ -31,8 +31,11 @@ modcrawl dupes mods/ --all
 | Option           | Meaning                                                      |
 | ---------------- | ------------------------------------------------------------ |
 | `-b, --by-class` | Group by class instead of by file pair.                      |
-| `-c, --count`    | Print only the totals.                                       |
-| `-a, --all`      | Also list duplicates whose copies are byte-identical.        |
+| `-c, --count`    | Print only the totals. `--count` ignores the paging flags.   |
+| `-a, --all`      | Also list duplicates whose copies are byte-identical.       |
+| `--page <N>`     | Print one page of the table, starting at 1.                  |
+| `--per-page <N>` | Pair or class rows per page; defaults to 25.                 |
+| `--no-paging`    | Print the whole table without pagination.                    |
 
 `dupes` also accepts `-j, --json` and the scanning options shared by every
 command, but unlike the other commands it cannot read a JAR archive from
@@ -49,27 +52,36 @@ modcrawl dupes mods/*.jar
 ```
 
 ```text
-Shared classes by file pair
+DUPLICATE CLASSES  2 pairs  ·  507 shared  ·  56 differ
 
-Classes with different bytes: 10 of 197.
+FILE A                FILE B                STATE     SHARED  DIFFER
+mods/foo.jar          mods/bar.jar          CONFLICT     442      55
+mods/baz.jar          mods/qux.jar          CONFLICT      65       1
 
-FILES                                SHARED  DIFFER  E.G.
-mods/foo.jar  <->  mods/bar.jar       442      55    com/example/Shared.class, ...
+Byte-identical pairs stay hidden until --all.
 ```
+
+Pairs are ordered worst first: the most differing classes, then the most shared
+classes. `CONFLICT` means at least one shared class stores different bytes;
+`IDENTICAL` means every copy is byte-for-byte the same.
+
+In a terminal, a table longer than 25 rows is split into pages, and the footer
+names the range; a pipe gets the whole table unless `--page` or `--per-page` is
+passed. The note after the table appears only on the page where the table ends.
 
 `--by-class` flips the grouping and lists every class whose copies differ:
 
 ```text
-Duplicate classes
-
-Classes with different bytes: 10 of 197.
+DUPLICATE CLASSES  2 classes  ·  2 differ
 
 CLASS                       FILES                                      CONTENT
-com/example/Shared.class    mods/foo.jar, mods/bar.jar, mods/baz.jar   differs
+com/example/Shared.class    mods/foo.jar, mods/bar.jar, mods/baz.jar   CONFLICT
+com/example/Util.class      mods/foo.jar, mods/baz.jar                 CONFLICT
 ```
 
-`--all` adds the byte-identical copies to either view. In the class view they
-are marked `identical`; in the pair view they appear with `DIFFER` set to `0`.
+`--all` adds the byte-identical copies to either view. They join the same table,
+with the class view marking them `IDENTICAL` under `CONTENT` instead of starting
+a second section.
 
 `--count` prints one line:
 
@@ -84,7 +96,7 @@ identical, it prints `No divergent copies: ...` unless `--all` is given. With
 
 `--json` always includes every duplicate: each class carries a `differs` flag
 with `--by-class`, and each pair carries `differing_classes` otherwise. `--all`
-only changes the text view.
+and the paging flags only change the text view.
 
 ## What it means
 

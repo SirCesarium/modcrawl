@@ -24,16 +24,16 @@ The default view groups by file pair and shows how many classes each pair
 shares, plus how many of those differ:
 
 ```text
-Shared classes by file pair
+DUPLICATE CLASSES  1 pair  ·  442 shared  ·  55 differ
 
-Classes with different bytes: 55 of 442.
+FILE A         FILE B         STATE     SHARED  DIFFER
+mods/a.jar     mods/b.jar     CONFLICT     442      55
 
-FILES                                SHARED  DIFFER  E.G.
-mods/a.jar  <->  mods/b.jar           442      55    com/example/Shared.class, ...
+Byte-identical pairs stay hidden until --all.
 ```
 
-A pair with `DIFFER 0` is hidden unless you pass `--all`; identical copies do
-not change behavior.
+A pair marked `IDENTICAL` has `DIFFER 0` and is hidden unless you pass `--all`;
+identical copies do not change behavior.
 
 ## Group the output by class
 

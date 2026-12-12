@@ -8,6 +8,12 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Long text output is paged only when stdout is a terminal. `--page` and
+  `--per-page` opt into paging in a pipe or file, and `--no-paging` always
+  prints the complete output.
+- The human-readable palette leaves base text uncolored and uses ANSI accents,
+  so light and dark terminal themes stay readable.
+- `grep`'s class-path filter is named `--class`; `--match` remains as an alias.
 - `dupes` compares class entry contents through the ZIP size and CRC32, hides
   byte-identical copies by default, and reports how many shared classes differ
   per file pair. `dupes --json` adds `differs` to class entries and
@@ -21,8 +27,20 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `--page`, `--per-page`, and `--no-paging` on `classes`, `grep`, `mixins`,
+  `dupes`, `metadata`, and `dep`.
+- `classes --match` and `grep --class` (alias `--match`) keep only class paths
+  that contain a literal, case-sensitive substring.
 - `dupes --all` lists duplicate classes whose copies are byte-identical.
 - `scripts/bench.sh` times the scanning commands against a directory of JARs.
+
+### Fixed
+
+- JAR blocks start without a leading rule; the rule now separates adjacent
+  blocks only.
+- Multi-JAR `mixins` output shows each JAR's full path instead of only its file
+  name.
+- `classes` reports `No classes found.` for a valid JAR with no class entries.
 
 ## [1.0.0-rc.2] - 2026-12-08
 

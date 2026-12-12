@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Metadata"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 `metadata` prints what a mod or plugin declares about itself, such as its id or
@@ -19,69 +19,100 @@ behind the first entry.
 
 ```bash
 modcrawl metadata MyMod.jar
+modcrawl metadata mods/
 modcrawl metadata mods/ --json
 ```
+
+`metadata` also accepts `-j, --json` and the scanning options shared by every
+command; see [`commands`](/docs/commands).
+
+In a terminal, long runs are paged by whole JAR reports, 4 per page by default;
+a pipe gets every report unless `--page` or `--per-page` is passed. Use
+`--page <N>` to pick a page, `--per-page <N>` to change the size, or
+`--no-paging` to print every report. A page never splits a JAR's blocks.
 
 ## Reading a block
 
 One JAR prints one or more blocks. A JAR that declares several mods gets one
-block per mod. With more than one JAR, a separator and the file path appear
-before each JAR's blocks.
+block per mod.
 
-The first line of a block is the loader label and the mod name.
+The first line is the mod name and version. `PROJECT` starts with the
+normalized `LOADER` and `SIDE`, then the fields the metadata declares. `LINKS`
+collects contact URLs, and `DEPENDENCIES` lists the declared dependencies.
 
 ```bash
 modcrawl metadata appleskin-fabric-mc1.20.1-2.5.2.jar
 ```
 
 ```text
-Fabric AppleSkin
+  AppleSkin  2.5.2+mc1.20.1
 
-FIELD        VALUE
-ID           appleskin
-Version      2.5.2+mc1.20.1
-Description  Adds various food-related HUD improvements
-Authors      squeek502
-License      Unlicense
-Environment  *
-Sources      https://github.com/squeek502/AppleSkin
-Homepage     https://minecraft.curseforge.com/projects/appleskin
+  PROJECT
+    LOADER       Fabric
+    SIDE         both
+    ID           appleskin
+    DESCRIPTION  Adds various food-related HUD improvements
+    AUTHORS      squeek502
+    LICENSE      Unlicense
 
-DEPENDS       VERSION    KIND
-fabric-api    *          required
-fabricloader  >=0.14.21  required
+  LINKS
+    SOURCES   https://github.com/squeek502/AppleSkin
+    HOMEPAGE  https://minecraft.curseforge.com/projects/appleskin
+
+  DEPENDENCIES
+    required  fabric-api    *
+    required  fabricloader  >=0.14.21
 ```
 
-For Fabric and Quilt, `Environment *` means both sides; `client` and `server`
-are the other common values.
+For Fabric and Quilt, `Environment *` means both sides and is shown as `both`;
+`client` and `server` are the other common values.
 
-The `DEPENDS` table lists the declared dependencies, with the version range and
-the dependency kind. Forge and NeoForge add a `SIDE` column when a dependency
-declares one; it shows `client`, `server`, or `both`. See [`dep`](/docs/dep) for
-the kinds.
+With more than one JAR, the bracketed path starts each block and a rule
+separates adjacent blocks, so a folder scan keeps them apart:
+
+```bash
+modcrawl metadata mods/
+```
+
+```text
+[ mods/appleskin.jar ]
+
+  AppleSkin  2.5.2+mc1.20.1
+
+  PROJECT
+  ...
+
+────────────────────────────────────────────────────────────
+[ mods/sodium.jar ]
+```
+
+Dependency rows start with the kind, so every row says whether it is `required`
+or not; the kind keeps its color. Forge and NeoForge also show the side when a
+dependency declares one, as `client`, `server`, or `both`. See [`dep`](/docs/dep)
+for the kinds.
 
 ## Field names by loader
 
 Each loader prints its own field names, so the same information can appear under
-a different label. This table covers the fields most likely to differ; use it to
-find the same information in a block from a loader you do not usually read.
-`—` means the loader does not print that information as a field.
+a different label. `LOADER` and `SIDE` are normalized labels shown in `PROJECT`;
+the rest of this table covers the loader's own field names. Use it to find the
+same information in a block from a loader you do not usually read. `—` means the
+loader does not print that information as a field.
 
 | Information    | Fabric        | Quilt          | Forge and NeoForge | Forge (legacy) | Plugins                                         |
 | -------------- | ------------- | -------------- | ------------------ | -------------- | ----------------------------------------------- |
 | ID             | `ID`          | `ID`           | `Mod ID`           | `Mod ID`       | `Name` (Bukkit, Bungee, Paper), `ID` (Velocity) |
 | Name           | —             | `Name`         | —                  | `Name`         | `Name`                                          |
 | Authors        | `Authors`     | `Contributors` | `Authors`          | `Authors`      | `Authors`                                       |
-| Side           | `Environment` | `Environment`  | `Client side only` | —              | —                                               |
 | License        | `License`     | `License`      | `License`          | —              | —                                               |
-| Loader         | —             | —              | `Loader`           | —              | —                                               |
 | Loader version | —             | —              | `Loader Version`   | —              | —                                               |
 | Entry point    | —             | —              | —                  | —              | `Main`                                          |
 
 Fabric, Forge, and NeoForge put the mod name on the first line of the block, not
 in a field. Bukkit, Bungee, and Paper have no separate id field; `Name` is both
 the id and the display name, while Velocity prints `ID` and `Name`. `Client side
-only` appears only when a Forge or NeoForge mod declares it.
+only` appears only when a Forge or NeoForge mod declares it; when it is `true`,
+it becomes the normalized `SIDE` row in `PROJECT`.
 
 `Version` and `Description` use the same label in every loader, so they are not
 listed. The table does not cover every field: Fabric and Quilt also print
@@ -141,7 +172,8 @@ Legacy entries use `modid` and `name`; Forge and NeoForge entries use `modId` an
 }
 ```
 
-With several JARs, the output is an array.
+With several JARs, the output is an array. The paging flags do not change the
+JSON: it always contains every report, even when the text view is paged.
 
 ## JARs without metadata
 

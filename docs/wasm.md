@@ -7,7 +7,7 @@ topics:
   - "WASM"
   - "JavaScript"
 section: "Library"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 The crate can be compiled to WebAssembly with `wasm-bindgen` bindings. Every
@@ -109,7 +109,7 @@ There is no partial-result object and no per-file error list.
 
 - There is no filesystem access: one call takes one archive buffer.
 - There are no text renderers except the `identify` and `side` labels.
-- There is no `--strict`, `--limit`, or `--quiet`.
+- There is no `--strict`, `--limit`, `--quiet`, `--match`, or paging flag.
 - `classes_json`, `grep_json`, and `mixins_json` return only the entries that
   parsed; skipped class files are silently dropped.
 - Overlaps are a separate call (`mixin_overlaps_json`), not a flag.

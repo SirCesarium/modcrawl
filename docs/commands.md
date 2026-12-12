@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Commands"
 section: "Getting Started"
-updated: "2026-12-10 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 Each command answers one kind of question about the JARs you give it. They all
@@ -57,6 +57,50 @@ name.
 Symbolic links to directories are followed. Files named explicitly on the
 command line keep the order you gave them.
 
+## Paging
+
+Commands that can print long listings split their human-readable output into
+pages. While everything fits on one page, the output is printed whole and has
+no footer. Paging only applies when stdout is a terminal; a pipe or a file
+receives the complete output. Passing `--page` or `--per-page` opts into paging
+even when stdout is redirected.
+
+| Command    | One page contains  | Default |
+| ---------- | ------------------ | ------- |
+| `classes`  | class rows         | 20      |
+| `grep`     | match rows         | 40      |
+| `mixins`   | table rows         | 25      |
+| `dupes`    | pair or class rows | 25      |
+| `metadata` | whole JAR reports  | 4       |
+| `dep`      | whole JAR reports  | 8       |
+
+- `--page <N>` prints one page, starting at 1. A page past the end prints the
+  last page.
+- `--per-page <N>` changes how many rows or JAR reports a page holds.
+- `--no-paging` prints everything on one page.
+
+A table page never splits a row, and `metadata` and `dep` never split a JAR
+report. When a page starts inside a table, its JAR banner and column headers are
+repeated. The footer names the page and the range:
+
+```text
+Page 2/184  ·  21-40 of 3669 classes  ·  prev: --page 1  ·  next: --page 3
+```
+
+`--json` ignores the paging flags and returns every entry.
+
+`grep --limit <N>` caps matches per JAR in both text modes, before paging; it is
+not a page-size flag. `grep --quiet` and `mixins --quiet` are never paginated.
+
+## Filtering class paths
+
+`classes --match <TEXT>` and `grep --class <TEXT>` keep only class paths that
+contain `TEXT`. `grep` also accepts `--match` as an alias. The match is literal,
+case-sensitive, and repeatable; several flags combine with OR. `classes`
+matches the full class path, while `grep` matches the `.class` entry that holds
+the constant-pool value. The filter applies to text and JSON, before counts and
+pages are computed.
+
 ## JSON
 
 `-j, --json` replaces the text output with JSON on standard output. Errors still
@@ -80,7 +124,7 @@ The shape depends on the command:
 and an entry does not record which JAR it came from. Classes inside embedded
 JARs keep their `<jar>!/<entry>` prefix.
 
-`grep --limit` only truncates the text output; `--json` returns every match.
+Paging flags only change the text output; `--json` returns every match or entry.
 `mixins --overlaps --json` returns the overlap report instead of the per-JAR
 entries; `--pairs` and `--conflicts` replace it with their own reports.
 `dupes --count` wins over `--by-class` and `--all`; with `--json` it prints a

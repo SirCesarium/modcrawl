@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Dependencies"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 `dep` reads the dependencies declared by a mod or plugin, merges duplicates,
@@ -26,12 +26,19 @@ modcrawl dep MyMod.jar --include-jar-in-jar
 
 ## Options
 
-| Option                          | Meaning                              |
-| ------------------------------- | ------------------------------------ |
-| `--include-jar-in-jar`, `--jij` | Include embedded JARs in the report. |
+| Option                          | Meaning                                        |
+| ------------------------------- | ---------------------------------------------- |
+| `--include-jar-in-jar`, `--jij` | Include embedded JARs in the report.           |
+| `--page <N>`                    | Print one page of JAR reports, starting at 1.  |
+| `--per-page <N>`                | JAR reports per page; defaults to 8.           |
+| `--no-paging`                   | Print every JAR report without pagination.     |
 
 `dep` also accepts `-j, --json` and the scanning options shared by every
 command; see [`commands`](/docs/commands).
+
+In a terminal, long runs are paged by whole JAR reports, 8 per page by default;
+a pipe gets every report unless `--page` or `--per-page` is passed. A page never
+splits one JAR's report.
 
 ## Reading the output
 
@@ -40,10 +47,15 @@ modcrawl dep appleskin-fabric-mc1.20.1-2.5.2.jar
 ```
 
 ```text
-MOD            KIND       VERSION
-fabric-api     required   *
-fabricloader   required   >=0.14.21
+DEPENDENCIES  2 required
+
+KIND        MOD           VERSION
+required    fabric-api    *
+required    fabricloader  >=0.14.21
 ```
+
+The summary line counts the dependencies by kind. `KIND` is the first column so
+`grep '^incompatible'` only matches dependency rows, never a mod name.
 
 The `VERSION` column is the constraint as the metadata wrote it, or `*` when no
 constraint is recorded.
@@ -140,7 +152,8 @@ lowercase labels.
 `jar_in_jar` is empty unless `--include-jar-in-jar` was passed. Each entry has a
 `path`, such as `META-INF/jars/fabric-api-base-0.4.30.jar`.
 
-With several JARs, the JSON is an array of reports instead of one object.
+With several JARs, the JSON is an array of reports instead of one object. The
+paging flags do not change JSON; it always contains every report.
 
 ## Related
 

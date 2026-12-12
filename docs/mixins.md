@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Mixins"
 section: "Analysis"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 `mixins` reads class-level `@Mixin` annotations and prints the classes they
@@ -35,12 +35,18 @@ modcrawl mixins mods/ --conflicts --json
 | `--conflicts`    | Report injectors from different JARs that target the same method.         |
 | `-q, --quiet`    | Print mixin class names, target names, JAR pairs, or conflicting methods. |
 | `--strict`       | Fail when any class file cannot be parsed instead of skipping it.         |
+| `--page <N>`     | Print one page of the table, starting at 1.                               |
+| `--per-page <N>` | Table rows per page; defaults to 25.                                      |
+| `--no-paging`    | Print the whole table without pagination.                                 |
 
 `mixins` also accepts `-j, --json` and the scanning options shared by every
 command; see [`commands`](/docs/commands).
 
 `--pairs` requires `--overlaps`. `--conflicts` cannot be combined with
 `--overlaps`.
+
+The paging flags apply to the normal table and to `--overlaps`, `--pairs`, and
+`--conflicts`. `--quiet` is never paginated.
 
 ## What is extracted
 
@@ -53,7 +59,7 @@ injectors `@WrapOperation`, `@WrapWithCondition`, `@ModifyReturnValue`, and
 point when the annotation declares one.
 
 Targets use JVM names, such as `net/minecraft/world/level/Level`.
-Classes from embedded JARs keep their `<jar>!/<entry>` prefix in the mixin class
+Classes from embedded JARs keep their `<jar>!/<entry>` prefix in the JAR
 column.
 
 ## Reading the output
@@ -63,12 +69,21 @@ modcrawl mixins MyMod.jar
 ```
 
 ```text
-Mixins
+MIXINS  MyMod  ·  2 mixins
 
-MIXIN                              TARGET
-com/example/mixin/LevelMixin       net/minecraft/world/level/Level
-com/example/mixin/ClientMixin      net/minecraft/client/Minecraft
+MIXIN        TARGET
+LevelMixin   net/minecraft/world/level/Level
+ClientMixin  net/minecraft/client/Minecraft
 ```
+
+The mixin name drops everything up to the first `/mixin/` segment so the target
+stays next to it; `--quiet` and `--json` keep the full class name. In a
+terminal, a table longer than 25 rows is split into pages, with the range in the
+footer; a pipe gets the whole table unless `--page` or `--per-page` is passed.
+
+With more than one JAR, each block starts with the full bracketed path, and a
+rule separates adjacent blocks. Two JARs with the same file name in different
+folders stay distinguishable.
 
 With `--quiet`, one mixin class per line:
 
@@ -80,9 +95,10 @@ com/example/mixin/ClientMixin
 With `--overlaps`, the table groups contributors by target:
 
 ```text
-Overlapping mixin targets
+OVERLAPPING MIXIN TARGETS
 
 TARGET                              JAR                  MIXIN
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
 net/minecraft/world/level/Level     mods/foo.jar         com/example/foo/LevelMixin
 net/minecraft/world/level/Level     mods/bar.jar         com/example/bar/LevelMixin
 ```
@@ -96,9 +112,10 @@ With `--overlaps --pairs`, the report flips: one row per JAR pair and the number
 of targets they share.
 
 ```text
-Overlapping mixin pairs
+OVERLAPPING MIXIN PAIRS
 
 JAR A              JAR B              SHARED
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
 mods/foo.jar       mods/bar.jar       2
 ```
 
@@ -106,9 +123,10 @@ With `--conflicts`, method-level injections are grouped by target class and
 method. Only methods touched by more than one JAR are listed.
 
 ```text
-Method-level mixin conflicts
+METHOD-LEVEL MIXIN CONFLICTS
 
 TARGET                          METHOD   JAR            MIXIN                ANNOTATION   AT
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
 net/minecraft/client/Minecraft  tick     mods/foo.jar   com/example/FooMix   Inject       HEAD
 net/minecraft/client/Minecraft  tick     mods/bar.jar   com/example/BarMix   Redirect     ...
 ```
@@ -186,6 +204,9 @@ With `--conflicts`, the JSON is an array of method-level conflicts:
   }
 ]
 ```
+
+The paging flags only change the text report; every JSON document above is
+always complete.
 
 ## Related
 

@@ -54,13 +54,13 @@ modcrawl side sodium-fabric-0.5.8.jar
 client
 ```
 
-A directory, or several paths, prints a table:
+A directory, or several paths, prints the side first, one line per JAR:
 
 ```text
-FILE                              SIDE
-mods/sodium.jar                   client
-mods/create.jar                   both
-mods/chunky.jar                   server
+SIDES  3 files
+client   mods/sodium.jar
+both     mods/create.jar
+server   mods/chunky.jar
 ```
 
 ## How a side is decided
