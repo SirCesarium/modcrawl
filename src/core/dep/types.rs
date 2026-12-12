@@ -70,10 +70,12 @@ impl VersionRange {
     /// Parses a raw version constraint into structured bounds.
     ///
     /// Maven-style ranges (`[1.0,2.0)`), simple comparison constraints
-    /// (`<2.0`, `>=1.0<2.0`, `>=1.0`), and tilde/caret/wildcard constraints
-    /// (`~1.20.1`, `^1.2`, `1.20.x`) are understood. Plain versions keep exact
-    /// bounds; constraint syntax that cannot be parsed keeps
-    /// [`VersionRange::raw`] and exposes no structured bounds.
+    /// (`<2.0`, `<=2.0`, `>=1.0<2.0`, `>=1.0`, `>=1.0<=2.0`), and
+    /// tilde/caret/wildcard constraints (`~1.20.1`, `^1.2`, `1.20.x`) are
+    /// understood. Plain versions keep exact bounds; constraint syntax that
+    /// cannot be parsed keeps [`VersionRange::raw`] and exposes no structured
+    /// bounds. Alternatives (`1.0 | 2.0`) and hyphen ranges (`1.0 - 2.0`)
+    /// remain raw-only because one range cannot represent them.
     #[must_use]
     pub fn parse(raw: Option<String>) -> Self {
         let owned = raw.as_ref().filter(|s| !s.is_empty() && *s != "*").cloned();
@@ -122,33 +124,46 @@ impl VersionRange {
     fn parse_simple(s: &str, raw: Option<String>) -> Self {
         let trimmed = s.trim();
 
+        if trimmed.contains('|') || trimmed.contains(" - ") {
+            return Self::without_bounds(raw);
+        }
+
+        if let Some(max) = trimmed.strip_prefix("<=") {
+            return Self::upper_bound(max, true, raw);
+        }
+
         if let Some(max) = trimmed.strip_prefix('<') {
-            return Self {
-                min: None,
-                max: Some(max.to_owned()),
-                min_inclusive: true,
-                max_inclusive: false,
-                raw,
-            };
+            return Self::upper_bound(max, false, raw);
         }
 
-        if let Some((ge, lt)) = trimmed.split_once('<') {
-            return Self {
-                min: Some(ge.trim().strip_prefix(">=").unwrap_or(ge.trim()).to_owned()),
-                max: Some(lt.trim().to_owned()),
-                min_inclusive: true,
-                max_inclusive: false,
-                raw,
-            };
-        }
+        if let Some(rest) = trimmed.strip_prefix(">=") {
+            if let Some((ge, lt)) = rest.split_once('<') {
+                let (lt, max_inclusive) = match lt.strip_prefix('=') {
+                    Some(lt) => (lt, true),
+                    None => (lt, false),
+                };
+                let (Some(min), Some(max)) = (clean_bound(ge), clean_bound(lt)) else {
+                    return Self::without_bounds(raw);
+                };
 
-        if let Some(min) = trimmed.strip_prefix(">=") {
-            return Self {
-                min: Some(min.to_owned()),
-                max: None,
-                min_inclusive: true,
-                max_inclusive: false,
-                raw,
+                return Self {
+                    min: Some(min),
+                    max: Some(max),
+                    min_inclusive: true,
+                    max_inclusive,
+                    raw,
+                };
+            }
+
+            return match clean_bound(rest) {
+                Some(min) => Self {
+                    min: Some(min),
+                    max: None,
+                    min_inclusive: true,
+                    max_inclusive: false,
+                    raw,
+                },
+                None => Self::without_bounds(raw),
             };
         }
 
@@ -163,13 +178,7 @@ impl VersionRange {
         }
 
         if looks_like_constraint(trimmed) {
-            return Self {
-                min: None,
-                max: None,
-                min_inclusive: true,
-                max_inclusive: false,
-                raw,
-            };
+            return Self::without_bounds(raw);
         }
 
         Self {
@@ -180,6 +189,41 @@ impl VersionRange {
             raw,
         }
     }
+
+    fn upper_bound(bound: &str, inclusive: bool, raw: Option<String>) -> Self {
+        match clean_bound(bound) {
+            Some(max) => Self {
+                min: None,
+                max: Some(max),
+                min_inclusive: true,
+                max_inclusive: inclusive,
+                raw,
+            },
+            None => Self::without_bounds(raw),
+        }
+    }
+
+    fn without_bounds(raw: Option<String>) -> Self {
+        Self {
+            min: None,
+            max: None,
+            min_inclusive: true,
+            max_inclusive: false,
+            raw,
+        }
+    }
+}
+
+/// A bound is usable only when it is a single version token, not another
+/// comparison or an alternative.
+fn clean_bound(bound: &str) -> Option<String> {
+    let bound = bound.trim();
+
+    if bound.is_empty() || bound.contains(['<', '>', '|', ',', '=']) {
+        return None;
+    }
+
+    Some(bound.to_owned())
 }
 
 /// Splits a version into numeric components and its trailing suffix.
@@ -548,6 +592,27 @@ mod tests {
     }
 
     #[test]
+    fn version_range_simple_max_inclusive() {
+        let v = VersionRange::parse(Some("<=2.0".to_owned()));
+        assert_eq!(v.min, None);
+        assert_eq!(v.max, Some("2.0".to_owned()));
+        assert!(v.min_inclusive);
+        assert!(v.max_inclusive);
+    }
+
+    #[test]
+    fn version_range_simple_combined_inclusive() {
+        for raw in [">=1.0<=2.0", ">=1.0 <=2.0", ">=1.0 <= 2.0"] {
+            let v = VersionRange::parse(Some(raw.to_owned()));
+            assert_eq!(v.min, Some("1.0".to_owned()), "min of {raw}");
+            assert_eq!(v.max, Some("2.0".to_owned()), "max of {raw}");
+            assert!(v.min_inclusive);
+            assert!(v.max_inclusive);
+            assert_eq!(v.raw, Some(raw.to_owned()));
+        }
+    }
+
+    #[test]
     fn version_range_simple_exact() {
         let v = VersionRange::parse(Some("1.0".to_owned()));
         assert_eq!(v.min, Some("1.0".to_owned()));
@@ -606,6 +671,11 @@ mod tests {
             "1.20.x-beta",
             "~1.2.3.4",
             "^0.0.3.4",
+            ">=1.20 | <1.21",
+            "1.0.0 - 2.0.0",
+            ">=1.0 >=2.0",
+            ">=1.0<=2.0<3.0",
+            ">=1.0,<=2.0",
         ] {
             let v = VersionRange::parse(Some(raw.to_owned()));
             assert_eq!(v.min, None, "min of {raw}");

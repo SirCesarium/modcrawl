@@ -139,6 +139,13 @@ mod tests {
             deps.iter()
                 .any(|d| d.name == "anothermod" && d.kind == DepKind::Incompatible)
         );
+
+        let conflict = deps
+            .iter()
+            .find(|d| d.name == "anothermod")
+            .expect("conflict dependency");
+        assert_eq!(conflict.version_range.max.as_deref(), Some("1.0.0"));
+        assert!(conflict.version_range.max_inclusive);
     }
 
     #[test]
