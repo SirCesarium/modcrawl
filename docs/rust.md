@@ -6,7 +6,7 @@ topics:
   - "Library"
   - "Rust"
 section: "Library"
-updated: "2026-12-09 UTC-4"
+updated: "2026-12-12 UTC-4"
 ---
 
 The `modcrawl` crate exposes the same analysis as the CLI: loader detection,
