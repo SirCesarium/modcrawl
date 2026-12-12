@@ -154,3 +154,46 @@ fn no_paging_prints_the_whole_list() {
     assert!(stdout.contains("com/example/Class00.class"), "{stdout}");
     assert!(stdout.contains("com/example/Class20.class"), "{stdout}");
 }
+
+#[test]
+fn match_filters_text_and_json_by_class_path() {
+    let jar = classes_jar(21);
+
+    let text = run(&["classes", path_of(&jar), "--match", "Class1"]);
+    let stdout = String::from_utf8_lossy(&text.stdout);
+    assert!(stdout.contains("10 of 21"), "{stdout}");
+    assert!(stdout.contains("com/example/Class10.class"), "{stdout}");
+    assert!(!stdout.contains("com/example/Class00.class"), "{stdout}");
+    assert!(!stdout.contains("Page "), "{stdout}");
+
+    let json = run(&[
+        "classes",
+        "--json",
+        path_of(&jar),
+        "--match",
+        "Class1",
+        "--match",
+        "Class02",
+    ]);
+    let entries: Vec<Value> =
+        serde_json::from_slice(&json.stdout).expect("stdout is not valid JSON");
+    assert_eq!(entries.len(), 11);
+    assert!(
+        entries.iter().all(|entry| {
+            let name = entry["name"].as_str().unwrap_or_default();
+            name.contains("Class1") || name.contains("Class02")
+        }),
+        "{entries:?}"
+    );
+}
+
+#[test]
+fn a_filter_that_matches_nothing_reports_it_without_failing() {
+    let jar = classes_jar(2);
+    let output = run(&["classes", path_of(&jar), "--match", "DoesNotExist"]);
+
+    assert!(output.status.success());
+    assert_eq!(output.stdout, Vec::<u8>::new());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("No classes match the filter."), "{stderr}");
+}

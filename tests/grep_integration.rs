@@ -79,6 +79,18 @@ fn limit_caps_matches_per_jar() {
 }
 
 #[test]
+fn class_filters_by_class_path() {
+    let jar = common::demo_class_jar();
+    let stdout = grep(&["Test", path_of(&jar), "--class", "example/Demo"]);
+
+    assert!(stdout.contains("2 matches"), "got {stdout:?}");
+    assert_eq!(stdout.matches("DemoClass.class").count(), 2, "{stdout}");
+
+    let stdout = grep(&["Test", path_of(&jar), "--match", "example/Other"]);
+    assert_eq!(stdout.trim(), "");
+}
+
+#[test]
 fn json_keeps_every_match_despite_limit() {
     let jar = common::demo_class_jar();
     let stdout = grep(&["Test", path_of(&jar), "--json", "--limit", "1"]);
@@ -86,4 +98,27 @@ fn json_keeps_every_match_despite_limit() {
     let matches: serde_json::Value =
         serde_json::from_str(&stdout).expect("output is not valid JSON");
     assert_eq!(matches.as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn json_applies_match_filters() {
+    let jar = common::demo_class_jar();
+    let stdout = grep(&[
+        "Test",
+        path_of(&jar),
+        "--json",
+        "--match",
+        "example/Demo",
+        "--match",
+        "example/Other",
+    ]);
+
+    let matches: serde_json::Value =
+        serde_json::from_str(&stdout).expect("output is not valid JSON");
+    assert_eq!(matches.as_array().unwrap().len(), 2);
+
+    let stdout = grep(&["Test", path_of(&jar), "--json", "--match", "nope"]);
+    let matches: serde_json::Value =
+        serde_json::from_str(&stdout).expect("output is not valid JSON");
+    assert_eq!(matches.as_array().unwrap().len(), 0);
 }

@@ -201,6 +201,12 @@ impl PageArgs {
     }
 }
 
+/// Whether `haystack` contains any of the literal, case-sensitive substrings.
+/// An empty list matches everything.
+pub(crate) fn matches_any(patterns: &[String], haystack: &str) -> bool {
+    patterns.is_empty() || patterns.iter().any(|pattern| haystack.contains(pattern))
+}
+
 /// Collect the JAR files named by `paths`.
 ///
 /// An argument may be a file or a directory. Without recursion (`options.recursive = false`

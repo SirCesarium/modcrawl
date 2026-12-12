@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel, matches_any};
 use crate::core::classfile;
 use crate::error::{Error, Result};
 use crate::ui;
@@ -19,6 +19,10 @@ const PER_PAGE: usize = 20;
 pub struct Args {
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
+
+    /// Only list class paths that contain TEXT (repeatable, case-sensitive)
+    #[arg(long = "match", value_name = "TEXT")]
+    pub matches: Vec<String>,
 
     /// Output as JSON instead of human-readable text.
     #[arg(
@@ -77,8 +81,12 @@ pub fn run(args: &Args) -> Result<()> {
             skipped += scan.skipped.len();
         }
 
-        let classes = scan.items;
-        let total = classes.len();
+        let total = scan.items.len();
+        let classes: Vec<_> = scan
+            .items
+            .into_iter()
+            .filter(|entry| matches_any(&args.matches, &entry.name))
+            .collect();
 
         if args.json {
             all_entries.extend(classes);
@@ -96,9 +104,13 @@ pub fn run(args: &Args) -> Result<()> {
         println!("{}", to_string_pretty(&all_entries)?);
     } else {
         let total: usize = jars.iter().map(|jar| jar.classes.len()).sum();
-        let page = args.page.resolve(total, PER_PAGE);
 
-        ui::render_classes(&jars, multi, &page);
+        if total == 0 && !sources.is_empty() && !failed && !args.matches.is_empty() {
+            ui::no_results("No classes match the filter.");
+        } else {
+            let page = args.page.resolve(total, PER_PAGE);
+            ui::render_classes(&jars, multi, &page);
+        }
     }
 
     if failed {
@@ -142,6 +154,7 @@ mod tests {
 
         let args = Args {
             path: vec![path.clone()],
+            matches: Vec::new(),
             json: false,
             strict: true,
             page: PageArgs::default(),

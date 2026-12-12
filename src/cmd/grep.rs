@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Args as ClapArgs;
 use serde_json::to_string_pretty;
 
-use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel};
+use crate::cmd::{PageArgs, ScanArgs, Source, collect_sources, map_parallel, matches_any};
 use crate::core::classfile::{self, GrepMatch};
 use crate::error::{Error, Result};
 use crate::ui;
@@ -23,6 +23,10 @@ pub struct Args {
 
     /// Path of JAR file or directory containing JAR files
     pub path: Vec<PathBuf>,
+
+    /// Only search class paths that contain TEXT (repeatable, case-sensitive)
+    #[arg(long = "class", alias = "match", value_name = "TEXT")]
+    pub matches: Vec<String>,
 
     /// Only print class file names that contain matches.
     #[arg(
@@ -107,7 +111,11 @@ pub fn run(args: &Args) -> Result<()> {
             ui::skipped_classes(&source.label(), &scan.skipped);
             skipped += scan.skipped.len();
         }
-        let matches = scan.items;
+        let matches: Vec<_> = scan
+            .items
+            .into_iter()
+            .filter(|m| matches_any(&args.matches, &m.class_file))
+            .collect();
 
         if args.json {
             all_matches.extend(matches);
@@ -151,10 +159,16 @@ pub fn run(args: &Args) -> Result<()> {
     if args.json {
         println!("{}", to_string_pretty(&all_matches)?);
     } else if total_found == 0 && !sources.is_empty() && !failed {
-        ui::no_results(&format!(
-            "No matches found for pattern \"{}\".",
-            args.pattern
-        ));
+        let message = if args.matches.is_empty() {
+            format!("No matches found for pattern \"{}\".", args.pattern)
+        } else {
+            format!(
+                "No matches found for pattern \"{}\" in the selected class paths.",
+                args.pattern
+            )
+        };
+
+        ui::no_results(&message);
     } else if !args.quiet {
         let page = args.page.resolve(total_shown, PER_PAGE);
 
@@ -234,6 +248,7 @@ mod tests {
         Args {
             pattern: String::from("not a class"),
             path: vec![path],
+            matches: Vec::new(),
             quiet: true,
             json: true,
             limit: None,
