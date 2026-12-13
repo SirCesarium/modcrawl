@@ -25,7 +25,7 @@ command-line interface can turn it off:
 
 ```toml
 [dependencies]
-modcrawl = { version = "1.0.0", default-features = false, features = ["classfile"] }
+modcrawl = { version = "1.0", default-features = false, features = ["classfile"] }
 ```
 
 Disabling default features also removes `classfile`; add it back when you need

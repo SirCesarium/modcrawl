@@ -10,7 +10,7 @@ export const site = {
 	url: 'https://modcrawl.github.io',
 	updated: '2026-12-12 UTC-4',
 	// Keep in sync with the crate version in Cargo.toml.
-	version: '1.0.0',
+	version: '1.0.1',
 	ogImage: '/og.png',
 	ogImageAlt: 'modcrawl, a Minecraft mod and plugin JAR analyzer',
 	feed: '/rss.xml',
