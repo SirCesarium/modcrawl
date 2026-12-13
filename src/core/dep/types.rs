@@ -31,9 +31,13 @@ impl DepKind {
         self == Self::Required
     }
 
-    /// Whether this kind is a presence requirement or suggestion.
+    /// Whether this kind describes a wanted dependency.
+    ///
+    /// [`DepKind::Required`], [`DepKind::Optional`], [`DepKind::Recommended`],
+    /// and [`DepKind::Suggested`] are positive. [`DepKind::Incompatible`],
+    /// [`DepKind::Discouraged`], and [`DepKind::LoadOrder`] are not.
     #[must_use]
-    pub(crate) fn is_positive(self) -> bool {
+    pub fn is_positive(self) -> bool {
         matches!(
             self,
             Self::Required | Self::Optional | Self::Recommended | Self::Suggested
