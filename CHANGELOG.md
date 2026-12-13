@@ -17,9 +17,9 @@ follows [Semantic Versioning](https://semver.org/).
   so light and dark terminal themes stay readable.
 - `grep`'s class-path filter is named `--class`; `--match` remains as an alias.
 - `dupes` compares class entry contents through the ZIP size and CRC32, hides
-  byte-identical copies by default, and reports how many shared classes differ
-  per file pair. `dupes --json` adds `differs` to class entries and
-  `differing_classes` to file pairs.
+  copies with matching fingerprints by default, and reports how many shared
+  classes differ per file pair. `dupes --json` adds `differs` to class entries
+  and `differing_classes` to file pairs.
 - Scanning commands analyze JARs in parallel across the available cores while
   keeping output and error order identical to a serial run.
 - `classes` reads only the class header instead of decoding the whole file.
@@ -28,6 +28,9 @@ follows [Semantic Versioning](https://semver.org/).
   still parses every class.
 - Loader metadata structs and enums are `#[non_exhaustive]`, so new fields and
   variants can ship without a breaking change.
+- `DepKind::LoadBefore` is now `DepKind::LoadOrder`, and the order itself lives
+  in `DepEntry.load_order` as `LoadOrder::Before` or `LoadOrder::After`. A
+  required dependency can now also declare an order.
 
 ### Added
 
@@ -35,7 +38,11 @@ follows [Semantic Versioning](https://semver.org/).
   `dupes`, `metadata`, and `dep`.
 - `classes --match` and `grep --class` (alias `--match`) keep only class paths
   that contain a literal, case-sensitive substring.
-- `dupes --all` lists duplicate classes whose copies are byte-identical.
+- `dupes --all` lists duplicate classes whose copies match in size and CRC32.
+- `DepEntry.load_order` and `LoadOrder` record whether a mod loads before or
+  after a dependency without changing whether that dependency is required.
+- `provides` aliases are read from Fabric, Quilt, Bukkit, Paper, and Velocity
+  metadata.
 - `scripts/bench.sh` times the scanning commands against a directory of JARs.
 
 ### Fixed
@@ -48,7 +55,15 @@ follows [Semantic Versioning](https://semver.org/).
 - `VersionRange` reports correct bounds for `<=` and combined constraints.
   Alternative (`|`) and hyphen ranges keep only `raw`, as documented.
 - Quilt dependencies accept the `any` object form and parse `all` as a
-  conjunction instead of an alternative.
+  conjunction instead of an alternative. Dependency arrays are treated as
+  alternatives, `unless` as optional, `breaks` as incompatibilities, and bare
+  versions use Quilt's caret semantics. `dedicated_server` maps to the server
+  side.
+- Malformed Maven ranges keep only `raw` instead of exposing partial bounds.
+- Dependency deduplication keeps required and incompatible declarations of the
+  same id side by side and folds ordering-only entries into the presence entry.
+- Embedded metadata discovery and secondary side detection stop at the first
+  relevant archive instead of reading every entry.
 - Human-readable output escapes terminal control characters from archive text.
   `--json` still preserves the original data.
 - Metadata files over 10 MB are reported as input errors instead of CLI usage
