@@ -1,6 +1,6 @@
 //! Client/server side classification for mods and plugins.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::{Read, Seek};
 use std::path::Path;
@@ -10,12 +10,13 @@ use serde_json::Value;
 use zipcrawl::ZipManager;
 
 #[cfg(feature = "classfile")]
-use crate::core::classfile::{references_server_classes, scan_mod_side};
+use crate::core::classfile::{references_server_classes, scan_mod_side, scan_root_mod_side};
 use crate::core::detect_mod_type::ModType;
 use crate::core::embedded::visit_embedded;
 use crate::core::identify::identify_impl;
 use crate::core::loaders::fabric;
 use crate::core::loaders::fabric::metadata::FabricModMetadata;
+use crate::core::loaders::forge;
 use crate::core::loaders::forge::metadata::{ModsTomlDependency, ModsTomlMetadata};
 use crate::core::loaders::quilt;
 use crate::core::loaders::quilt::metadata::QuiltModMetadata;
@@ -191,8 +192,22 @@ fn refine_both_side<R: Read + Seek>(
     }
 
     let counts = mixin_counts(mng)?;
+
+    // NeoForge and modern Forge can restrict every `@Mod` class to the client
+    // while `mods.toml` keeps the default `BOTH`. That code cannot initialise on
+    // a dedicated server, so it overrides a stray server class reference. A
+    // server mixin section still means the archive runs on both, but common
+    // mixins do not: many client-only mods ship one that targets a shared class.
+    #[cfg(feature = "classfile")]
+    let annotated_client = counts.server == 0
+        && matches!(metadata, ModMetadata::Forge(_) | ModMetadata::NeoForge(_))
+        && scan_root_mod_side(mng)? == Some(Side::Client);
+    #[cfg(not(feature = "classfile"))]
+    let annotated_client = false;
+
     let client_evidence = counts.side() == Side::Client
-        || (counts.is_empty() && entrypoints_are_client_only(metadata));
+        || (counts.is_empty() && entrypoints_are_client_only(metadata))
+        || annotated_client;
 
     if !client_evidence {
         return Ok(side);
@@ -200,7 +215,7 @@ fn refine_both_side<R: Read + Seek>(
 
     #[cfg(feature = "classfile")]
     {
-        if references_server_classes(mng)? {
+        if !annotated_client && references_server_classes(mng)? {
             return Ok(side);
         }
     }
@@ -626,13 +641,95 @@ fn mixin_counts<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<MixinCounts> 
 }
 
 /// Names of the mixin configs at the root of one archive.
+///
+/// Unions the `*.mixins.json` glob with the configs the loader metadata names,
+/// because some mods ship configs under other names (`mixins.<mod>.json`) or in
+/// subdirectories. Reading them from the declaration is the only way to see a
+/// client-only mod whose configs the glob misses.
 fn mixin_configs<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Vec<String>> {
-    Ok(mng
+    let mut names: BTreeSet<String> = mng
         .entries()?
         .iter()
         .filter(|entry| !entry.is_dir && is_mixin_config(&entry.name))
         .map(|entry| entry.name.clone())
-        .collect())
+        .collect();
+
+    names.extend(declared_mixin_configs(mng)?);
+
+    Ok(names.into_iter().collect())
+}
+
+/// Mixin config paths declared by loader metadata or the JAR manifest.
+fn declared_mixin_configs<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Vec<String>> {
+    let entries = mng.entries()?;
+    let present: BTreeSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+
+    let mut configs = Vec::new();
+
+    if present.contains("fabric.mod.json")
+        && let Ok(raw) = read_metadata_string(mng, "fabric.mod.json")
+        && let Ok(metadata) = fabric::metadata::parse(&raw)
+    {
+        configs.extend(mixin_config_values(&metadata.mixins));
+    }
+
+    for name in ["META-INF/mods.toml", "META-INF/neoforge.mods.toml"] {
+        if present.contains(name)
+            && let Ok(raw) = read_metadata_string(mng, name)
+            && let Ok(metadata) = forge::metadata::parse(&raw)
+        {
+            configs.extend(metadata.mixins.into_iter().map(|mixin| mixin.config));
+        }
+    }
+
+    if present.contains("META-INF/MANIFEST.MF")
+        && let Ok(raw) = read_metadata_string(mng, "META-INF/MANIFEST.MF")
+    {
+        configs.extend(manifest_mixin_configs(&raw));
+    }
+
+    Ok(configs)
+}
+
+/// Config paths listed in a Fabric `mixins` array, which holds strings or
+/// objects with a `config` key.
+fn mixin_config_values(values: &[Value]) -> Vec<String> {
+    values
+        .iter()
+        .filter_map(|value| match value {
+            Value::String(path) => Some(path.clone()),
+            Value::Object(map) => map
+                .get("config")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Config paths from the `MixinConfigs` manifest header.
+///
+/// Manifest lines wrap with a leading space, so unfold before reading the
+/// comma-separated value.
+fn manifest_mixin_configs(manifest: &str) -> Vec<String> {
+    let unfolded = manifest.replace("\r\n ", "").replace("\n ", "");
+
+    for line in unfolded.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+
+        if key.trim().eq_ignore_ascii_case("MixinConfigs") {
+            return value
+                .split(',')
+                .map(str::trim)
+                .filter(|path| !path.is_empty())
+                .map(ToOwned::to_owned)
+                .collect();
+        }
+    }
+
+    Vec::new()
 }
 
 pub(crate) fn is_mixin_config(name: &str) -> bool {

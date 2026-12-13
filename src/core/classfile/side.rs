@@ -48,26 +48,47 @@ pub(crate) fn scan_mod_side<R: Read + Seek>(manager: &mut ZipManager<R>) -> Resu
         Ok(false)
     })?;
 
+    Ok(combine_mod_sides(&sides))
+}
+
+/// Scan `@Mod` annotations in the archive itself, ignoring embedded JARs.
+///
+/// Used when a bundled library's own `@Mod` says nothing about the hosting mod.
+///
+/// # Errors
+///
+/// Returns an error if archive entries cannot be read.
+pub(crate) fn scan_root_mod_side<R: Read + Seek>(
+    manager: &mut ZipManager<R>,
+) -> Result<Option<Side>> {
+    let mut sides = Vec::new();
+    scan_archive_mod_side(manager, &mut sides)?;
+
+    Ok(combine_mod_sides(&sides))
+}
+
+/// Combine the sides of every `@Mod` class into one.
+fn combine_mod_sides(sides: &[Side]) -> Option<Side> {
     if sides.is_empty() {
-        return Ok(None);
+        return None;
     }
 
     // Any "both" or a mix of client and server means both.
     if sides.contains(&Side::Both)
         || (sides.contains(&Side::Client) && sides.contains(&Side::Server))
     {
-        return Ok(Some(Side::Both));
+        return Some(Side::Both);
     }
 
     if sides.iter().all(|s| *s == Side::Client) {
-        return Ok(Some(Side::Client));
+        return Some(Side::Client);
     }
 
     if sides.iter().all(|s| *s == Side::Server) {
-        return Ok(Some(Side::Server));
+        return Some(Side::Server);
     }
 
-    Ok(Some(Side::Both))
+    Some(Side::Both)
 }
 
 /// Constant-pool prefix of a dedicated-server class reference.
@@ -134,6 +155,32 @@ fn scan_archive_mod_side<R: Read + Seek>(
     Ok(())
 }
 
+/// Whether an annotation element value names the client and/or dedicated-server
+/// dist.
+///
+/// `NeoForge` declares `@Mod(dist = Dist.CLIENT)` as an enum array, while older
+/// annotations use a bare enum, so both shapes resolve to the same flags.
+fn enum_constant_sides(cf: &ClassFile, value: &ElementValue) -> (bool, bool) {
+    match value {
+        ElementValue::Enum {
+            const_name_index, ..
+        } => match resolve_utf8(&cf.constant_pool, *const_name_index).as_deref() {
+            Some("CLIENT") => (true, false),
+            Some("DEDICATED_SERVER" | "SERVER") => (false, true),
+            _ => (false, false),
+        },
+        ElementValue::Array { values } => {
+            values
+                .iter()
+                .fold((false, false), |(client, server), value| {
+                    let (value_client, value_server) = enum_constant_sides(cf, value);
+                    (client || value_client, server || value_server)
+                })
+        }
+        _ => (false, false),
+    }
+}
+
 /// Extract a side from class-level annotations on a single class file.
 ///
 /// Returns `None` when the class has no `@Mod` annotation at all, so the
@@ -164,17 +211,12 @@ fn extract_class_mod_side(cf: &ClassFile) -> Option<Side> {
                     if resolve_utf8(&cf.constant_pool, *name_idx).as_deref() != Some("dist") {
                         continue;
                     }
-                    if let ElementValue::Enum {
-                        const_name_index, ..
-                    } = val
-                    {
-                        match resolve_utf8(&cf.constant_pool, *const_name_index).as_deref() {
-                            Some("CLIENT") => neoforge_dist = Some(Side::Client),
-                            Some("DEDICATED_SERVER" | "SERVER") => {
-                                neoforge_dist = Some(Side::Server);
-                            }
-                            _ => {}
-                        }
+                    let (client, server) = enum_constant_sides(cf, val);
+                    match (client, server) {
+                        (true, false) => neoforge_dist = Some(Side::Client),
+                        (false, true) => neoforge_dist = Some(Side::Server),
+                        (true, true) => neoforge_dist = Some(Side::Both),
+                        (false, false) => {}
                     }
                 }
             } else if ann_type == "Lcpw/mods/fml/common/Mod;"

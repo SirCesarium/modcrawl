@@ -401,6 +401,78 @@ fn test_side_from_nested_mixin_config() {
 }
 
 #[test]
+fn test_side_from_mods_toml_declared_mixin_config() {
+    let jar = common::TempJar::from_entries(&[
+        (
+            "META-INF/mods.toml",
+            br#"modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="declared"
+version="1.0.0"
+side="BOTH"
+
+[[mixins]]
+config="mixins.declared.json"
+"#,
+        ),
+        (
+            "mixins.declared.json",
+            br#"{"package":"com.example.mixin","client":["com.example.client.Mixin"]}"#,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Client);
+}
+
+#[test]
+fn test_side_from_manifest_declared_mixin_config() {
+    let jar = fabric_without_environment(&[
+        (
+            "META-INF/MANIFEST.MF",
+            b"Manifest-Version: 1.0\nMixinConfigs: mixins.extra.json,mixins.more.json\n",
+        ),
+        (
+            "mixins.extra.json",
+            br#"{"package":"com.example.mixin","client":["com.example.client.Mixin"]}"#,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Client);
+}
+
+#[test]
+fn test_side_from_fabric_declared_mixin_config() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "declared",
+      "version": "1.0.0",
+      "mixins": ["mixins.extra.json", {"config": "mixins.more.json"}]
+    }"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        (
+            "mixins.more.json",
+            br#"{"package":"com.example.mixin","client":["com.example.client.Mixin"]}"#,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Client);
+}
+
+#[test]
+fn test_declared_mixin_config_that_is_missing_is_ignored() {
+    let jar = fabric_without_environment(&[(
+        "META-INF/MANIFEST.MF",
+        b"Manifest-Version: 1.0\nMixinConfigs: absent.json\n",
+    )]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Unknown);
+}
+
+#[test]
 fn test_mixin_sections_that_disagree_stay_unknown() {
     let mixed = fabric_without_environment(&[(
         "side_test.mixins.json",
@@ -599,6 +671,100 @@ fn test_side_from_neoforge_class_dist() {
         common::annotated_class_bytes(&[common::ClassAnnotation::Empty { ty: NEOFORGE_MOD }]);
     let both = annotated_mod("META-INF/neoforge.mods.toml", &bare);
     assert_eq!(side(both.path()).unwrap(), Side::Both);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_annotated_client_overrides_server_reference() {
+    let manifest = r#"modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="annotated_client"
+version="1.0.0"
+side="BOTH"
+"#;
+
+    let client = common::annotated_class_bytes(&[common::ClassAnnotation::EnumArray {
+        ty: NEOFORGE_MOD,
+        element: "dist",
+        enum_ty: NEOFORGE_DIST,
+        constants: &["CLIENT"],
+    }]);
+    let server_ref = common::string_only_class_bytes("net/minecraft/server/MinecraftServer");
+
+    let jar = common::TempJar::from_entries(&[
+        ("META-INF/neoforge.mods.toml", manifest.as_bytes()),
+        ("com/example/Annotated.class", &client),
+        ("com/example/ServerRef.class", &server_ref),
+    ]);
+
+    assert_eq!(side(jar.path()).unwrap(), Side::Client);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_common_mixin_does_not_block_annotated_client() {
+    let manifest = r#"modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="annotated_client"
+version="1.0.0"
+side="BOTH"
+"#;
+
+    let client = common::annotated_class_bytes(&[common::ClassAnnotation::Enum {
+        ty: NEOFORGE_MOD,
+        element: "dist",
+        enum_ty: NEOFORGE_DIST,
+        constant: "CLIENT",
+    }]);
+
+    let jar = common::TempJar::from_entries(&[
+        ("META-INF/neoforge.mods.toml", manifest.as_bytes()),
+        ("com/example/Annotated.class", &client),
+        (
+            "shared.mixins.json",
+            br#"{"package":"com.example.mixin","mixins":["com.example.CommonMixin"]}"#,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).unwrap(), Side::Client);
+}
+
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_server_mixin_keeps_annotated_client_both() {
+    let manifest = r#"modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="annotated_client"
+version="1.0.0"
+side="BOTH"
+"#;
+
+    let client = common::annotated_class_bytes(&[common::ClassAnnotation::Enum {
+        ty: NEOFORGE_MOD,
+        element: "dist",
+        enum_ty: NEOFORGE_DIST,
+        constant: "CLIENT",
+    }]);
+
+    let jar = common::TempJar::from_entries(&[
+        ("META-INF/neoforge.mods.toml", manifest.as_bytes()),
+        ("com/example/Annotated.class", &client),
+        (
+            "shared.mixins.json",
+            br#"{"package":"com.example.mixin","server":["com.example.ServerMixin"]}"#,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).unwrap(), Side::Both);
 }
 
 #[cfg(feature = "classfile")]

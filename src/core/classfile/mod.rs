@@ -46,4 +46,4 @@ pub(crate) use mixins::{
     scan_mixins_complete_reader,
 };
 pub use scan::{ClassScan, SkippedClass};
-pub(crate) use side::{references_server_classes, scan_mod_side};
+pub(crate) use side::{references_server_classes, scan_mod_side, scan_root_mod_side};

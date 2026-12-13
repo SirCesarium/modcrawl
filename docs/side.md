@@ -6,7 +6,7 @@ topics:
   - "CLI"
   - "Sides"
 section: "Analysis"
-updated: "2026-12-11 UTC-4"
+updated: "2026-12-13 UTC-4"
 ---
 
 `side` classifies where a mod or plugin runs: `client`, `server`, `both`, or
@@ -70,19 +70,41 @@ Quilt read their `environment` fields, then their entrypoints; Forge and
 NeoForge read `clientSideOnly`, then a per-mod `side`, then the sides their
 dependencies declare. Legacy Forge has no side field.
 
-When the metadata says nothing, `side` checks `*.mixins.json` configs and then
-class-level `@Mod`, `@OnlyIn`, and `@SideOnly` annotations. A JAR with metadata
-for two loaders also uses the other loader's explicit side when its own is
-inconclusive.
+When the metadata says nothing, `side` checks mixin configs and then class-level
+`@Mod`, `@OnlyIn`, and `@SideOnly` annotations. Mixin configs come from the
+`*.mixins.json` glob plus every config the loader declares: the `mixins` array of
+`fabric.mod.json`, the `[[mixins]]` tables of `mods.toml`/`neoforge.mods.toml`,
+and the `MixinConfigs` header of `META-INF/MANIFEST.MF`. Some mods name their
+configs `mixins.<mod>.json`, so reading the declaration is the only way to see
+them. A JAR with metadata for two loaders also uses the other loader's explicit
+side when its own is inconclusive.
 
-A mod classified `both` narrows to `client` only when the archive looks
-client-only: either every mixin sits in a `client` section (at least one), or the
-archive ships no mixin config and every non-empty entrypoint is client-side. In
-both cases there is no `data/` payload, no entrypoint runs on both sides, and no
-class references `net/minecraft/server/`. Entrypoint keys with an empty list are
-ignored because they register nothing. This is still a heuristic; the absence of
-server references does not prove a mod never runs server-side code. Any contrary
-evidence keeps `both`; a false `client` would drop a mod a server needs.
+A mod classified `both` narrows to `client` only when the archive proves it is
+client-only. The archive must either ship mixins that all sit in a `client`
+section (at least one), or ship no mixin config and every non-empty entrypoint
+must be client-side. In both cases there is no `data/` payload, no entrypoint
+runs on both sides, and no class references `net/minecraft/server/`. Entrypoint
+keys with an empty list are ignored because they register nothing.
+
+NeoForge and modern Forge have one extra path: when every `@Mod` class is
+restricted to the client, the mod is `client` even if `mods.toml` keeps the
+default `BOTH` and some class mentions a server type. That code cannot
+initialise on a dedicated server, so a stray server reference is not evidence of
+running there. A `server` mixin section still keeps `both`; a `mixins` (common)
+section does not, because client-only mods often use one for a shared class.
+
+This is still a heuristic; the absence of server references does not prove a mod
+never runs server-side code. Any other contrary evidence keeps `both`, because a
+false `client` would drop a mod a server needs.
+
+> [!NOTE]
+> `both` is not a promise that a dedicated server will boot. Some client-only
+> mods load client classes through paths the archive does not expose statically:
+> a mixin config plugin, a coremod, or an unguarded client reference in a common
+> class. Fabric filters client entrypoints, so it is safer than Forge; on Forge
+> the risk concentrates in shaders, GUI and keyboard mods. For a server pack,
+> keep `both` and use `filter --side server --side both`, and move rather than
+> delete when you are unsure.
 
 ## JSON
 

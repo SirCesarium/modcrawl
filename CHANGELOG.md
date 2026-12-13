@@ -13,6 +13,21 @@ follows [Semantic Versioning](https://semver.org/).
   with only non-empty client entrypoints now narrows from `both` to `client`
   when no mixin config, `data/` payload or server class reference says
   otherwise.
+- `side` reads mixin configs declared by loader metadata, not only the
+  `*.mixins.json` glob: the `mixins` array of `fabric.mod.json`, the `[[mixins]]`
+  tables of `mods.toml`/`neoforge.mods.toml`, and the `MixinConfigs` manifest
+  header. Mods that name a config `mixins.<mod>.json` now narrow to `client`
+  when every declared config is client-only.
+- `side` reports a NeoForge or modern Forge mod as `client` when every `@Mod`
+  class is `dist = CLIENT`, even if `mods.toml` keeps the default `BOTH`. The
+  array form of `dist` (`dist = Dist.CLIENT`) and the nested-JAR `@Mod` classes
+  are handled, so a bundled library no longer masks the host's declaration.
+
+### Documented
+
+- `docs/side.md` states that `both` is not a promise that a dedicated server
+  boots, with the failure modes static analysis cannot see and the server-pack
+  workaround.
 
 ## [1.0.0] - 2026-12-13
 

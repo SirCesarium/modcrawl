@@ -271,12 +271,26 @@ pub enum ClassAnnotation<'a> {
         /// Declared value.
         value: bool,
     },
+    /// An enum-array element, as in `NeoForge`'s `@Mod(dist = Dist.CLIENT)`.
+    EnumArray {
+        /// Annotation type descriptor.
+        ty: &'a str,
+        /// Element name, such as `dist`.
+        element: &'a str,
+        /// Enum type descriptor.
+        enum_ty: &'a str,
+        /// Enum constant names, such as `CLIENT`.
+        constants: &'a [&'a str],
+    },
 }
 
 impl ClassAnnotation<'_> {
     fn ty(&self) -> &str {
         match self {
-            Self::Empty { ty } | Self::Enum { ty, .. } | Self::Boolean { ty, .. } => ty,
+            Self::Empty { ty }
+            | Self::Enum { ty, .. }
+            | Self::Boolean { ty, .. }
+            | Self::EnumArray { ty, .. } => ty,
         }
     }
 }
@@ -340,6 +354,29 @@ fn encode_annotation(pool: &mut Vec<Vec<u8>>, annotation: &ClassAnnotation<'_>) 
             bytes.extend_from_slice(&name_index.to_be_bytes());
             bytes.push(b'Z');
             bytes.extend_from_slice(&value_index.to_be_bytes());
+        }
+        ClassAnnotation::EnumArray {
+            element,
+            enum_ty,
+            constants,
+            ..
+        } => {
+            bytes.extend_from_slice(&1u16.to_be_bytes());
+
+            let name_index = pool_utf8(pool, element);
+            let enum_ty_index = pool_utf8(pool, enum_ty);
+
+            bytes.extend_from_slice(&name_index.to_be_bytes());
+            bytes.push(b'[');
+            let count = u16::try_from(constants.len()).expect("fits a u16");
+            bytes.extend_from_slice(&count.to_be_bytes());
+
+            for constant in *constants {
+                bytes.push(b'e');
+                bytes.extend_from_slice(&enum_ty_index.to_be_bytes());
+                let constant_index = pool_utf8(pool, constant);
+                bytes.extend_from_slice(&constant_index.to_be_bytes());
+            }
         }
     }
 
