@@ -56,8 +56,11 @@ pub enum Error {
     Io(#[from] io::Error),
 
     /// Reading the ZIP/JAR archive failed.
+    ///
+    /// The variant is `#[non_exhaustive]`: match it with `..`.
     #[error("{message}")]
     #[cfg_attr(feature = "cli", diagnostic(code(modcrawl::archive)))]
+    #[non_exhaustive]
     Archive {
         /// Description of the failure, including the archive path.
         message: String,
