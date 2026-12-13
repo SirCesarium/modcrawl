@@ -6,7 +6,7 @@ topics:
   - "Library"
   - "Rust"
 section: "Library"
-updated: "2026-12-12 UTC-4"
+updated: "2026-12-13 UTC-4"
 ---
 
 The `modcrawl` crate exposes the same analysis as the CLI: loader detection,
@@ -256,11 +256,13 @@ JSON shapes match the CLI's `--json` output.
 | `ConflictEntry`     | A pair of JARs and their shared classes.     | `file_a`, `file_b`, `classes`, `differing_classes`.                      |
 
 Public enums, loader metadata payloads, and report structs are
-`#[non_exhaustive]`: match them with a wildcard arm. Loader metadata derives
-`Deserialize`, so a custom `ModHandler` can deserialize its own format before
-wrapping it in `ModMetadata`. Report types also have constructors
-(`SideReport::new`, `MixinEntry::new`, `DupEntry::new`) or come from the analysis
-functions.
+`#[non_exhaustive]`: match them with a wildcard arm. Loader metadata payloads
+derive `Deserialize`, so a custom `ModHandler` can parse the file it detects
+into the matching built-in payload and return the corresponding `ModMetadata`
+variant. A loader with a different metadata shape needs a new `ModType` and
+`ModMetadata` variant in this crate; those variants are additive. Report types
+also have constructors (`SideReport::new`, `MixinEntry::new`, `DupEntry::new`)
+or come from the analysis functions.
 
 `ModMetadata` is an enum with `Fabric`, `Quilt`, `ForgeLegacy`, `Forge`,
 `NeoForge`, `Bukkit`, `Bungee`, `Paper`, and `Velocity` variants. Its JSON is
@@ -269,8 +271,28 @@ at the top level. Legacy Forge is the exception and wraps its entries under
 `mods`.
 
 `ModType` has `id()` for the stable JSON id and `label()` for the human name.
-`DepKind` has `is_required()` and `is_positive()` predicates, and
-`LoadOrder::label()` returns the lowercase form used in text output.
+`DepKind` has `is_required()` for the strict requirement and `is_positive()` for
+the kinds that describe a wanted dependency: `Required`, `Optional`,
+`Recommended`, and `Suggested`. Incompatibilities, discouraged entries, and
+ordering-only entries are not positive. `LoadOrder::label()` returns the
+lowercase form used in text output.
+
+## Stability
+
+The crate follows Semantic Versioning. Within a major release:
+
+- The crate-root re-exports and the public paths under `modcrawl::core` are both
+  supported API. Paths and method signatures do not change.
+- `#[non_exhaustive]` enums, metadata payloads, and report structs can gain
+  fields and variants. Match them with a wildcard arm.
+- JSON output can gain object fields. Existing field names and meanings do not
+  change, and fields are not removed.
+- New `ModHandler` methods ship with a default implementation, so external
+  implementations keep compiling.
+- The default feature set stays stable. New optional features are additive, and
+  disabling default features keeps working.
+- A dependency major version that appears in a public signature (for example
+  `serde_json` or `miette`) can force a major release of this crate.
 
 ## Errors
 
@@ -278,7 +300,9 @@ The crate's `Result<T>` is the standard `Result` with `Error` as its error type.
 
 The `Error` type is `#[non_exhaustive]` and implements the standard library's
 `Error` trait. With the `cli` feature it also implements `miette`'s
-`Diagnostic` trait.
+`Diagnostic` trait. Variants and their fields can grow, so match with `..`.
+`Archive` is itself `#[non_exhaustive]` and carries the path-aware message and
+the underlying source.
 
 | Variant               | Meaning                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------ |
@@ -327,6 +351,24 @@ never needs a `zipcrawl` type:
 ```rust
 let mod_type = REGISTRY.detect(&["fabric.mod.json", "quilt.mod.json"]);
 ```
+
+`modcrawl::core::loaders::register_all` fills an empty registry with the
+built-in handlers. Register a custom handler before it to give that handler
+priority for the same detection file:
+
+```rust
+use modcrawl::Registry;
+use modcrawl::core::loaders::register_all;
+
+let mut registry = Registry::new();
+// `MyHandler` is your own `ModHandler` implementation.
+registry.register(Box::new(MyHandler));
+register_all(&mut registry);
+```
+
+A `ModHandler` can recognize a new metadata file only when it maps to one of the
+built-in `ModMetadata` payloads. A loader with its own payload requires a new
+`ModType` and `ModMetadata` variant in this crate.
 
 The high-level functions (`identify`, `read_metadata`, `analyze`, `side`) use
 the built-in `REGISTRY`; registering a custom handler on a separate `Registry`

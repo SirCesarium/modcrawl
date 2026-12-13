@@ -12,6 +12,26 @@ use crate::error::Error;
 use crate::error::Result;
 
 /// Handler for a specific mod/plugin type.
+///
+/// A handler recognizes one metadata file and parses it into a
+/// [`ModMetadata`] value. Register handlers on a [`Registry`]; detection and
+/// metadata lookup consult them in registration order, so the first registered
+/// handler that matches wins.
+///
+/// # Implementing outside this crate
+///
+/// [`ModHandler::read_metadata`] must return one of the built-in
+/// [`ModMetadata`] variants. The payload structs derive `Deserialize`, so a
+/// handler can parse the file it detects into the matching payload, such as
+/// [`crate::core::metadata::VelocityPluginMetadata`]. A loader with a different
+/// payload needs a new [`ModType`] and [`ModMetadata`] variant in this crate;
+/// both enums are `#[non_exhaustive]`, so those additions are not breaking.
+///
+/// # Stability
+///
+/// New trait methods ship with a default implementation, so external
+/// implementations keep compiling. Existing method signatures only change in a
+/// major release.
 pub trait ModHandler: Send + Sync {
     /// Returns the mod or plugin type handled by this implementation.
     fn mod_type(&self) -> ModType;
@@ -37,9 +57,13 @@ pub trait ModHandler: Send + Sync {
 
     /// Read metadata from raw file contents.
     ///
+    /// The result must be one of the built-in [`ModMetadata`] variants; custom
+    /// payload types are not part of the extension point.
+    ///
     /// # Errors
     ///
-    /// Returns an error if the metadata cannot be parsed.
+    /// Returns an error if the metadata cannot be parsed or does not map to a
+    /// built-in payload.
     fn read_metadata(&self, raw: &str) -> Result<ModMetadata>;
 
     /// Returns the metadata file used to read this mod type.
