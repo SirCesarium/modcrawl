@@ -22,27 +22,23 @@ pub(crate) fn read_raw<R: Read + Seek>(
     let mut found = None;
 
     visit_embedded(mng, |_path, nested| {
-        if found.is_some() {
-            return Ok(());
-        }
-
         let Ok(mod_type) = REGISTRY.detect_archive(nested) else {
-            return Ok(());
+            return Ok(false);
         };
 
         let entries = nested.entries()?;
         let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
 
         let Some(file) = REGISTRY.find_metadata_file(&mod_type, &names) else {
-            return Ok(());
+            return Ok(false);
         };
 
         let Ok(raw) = read_metadata_string(nested, file) else {
-            return Ok(());
+            return Ok(false);
         };
 
         found = Some((mod_type, raw));
-        Ok(())
+        Ok(true)
     })?;
 
     Ok(found)
@@ -55,6 +51,9 @@ pub(crate) fn read_raw<R: Read + Seek>(
 /// one broken sibling does not abort the caller's work. Only one level is
 /// traversed, matching how metadata discovery sees a shell.
 ///
+/// `visit` returns `true` to stop the traversal, so a caller looking for the
+/// first match does not pay for the remaining archives.
+///
 /// # Errors
 ///
 /// Returns an error when the outer archive cannot be listed, or when `visit`
@@ -62,14 +61,16 @@ pub(crate) fn read_raw<R: Read + Seek>(
 pub(crate) fn visit_embedded<R, F>(mng: &mut ZipManager<R>, mut visit: F) -> Result<()>
 where
     R: Read + Seek,
-    F: FnMut(&str, &mut ZipManager<Cursor<Vec<u8>>>) -> Result<()>,
+    F: FnMut(&str, &mut ZipManager<Cursor<Vec<u8>>>) -> Result<bool>,
 {
     for jar in find_embedded_jars(&mng.entries()?) {
         let Ok(mut nested) = read_entry(mng, &jar.path) else {
             continue;
         };
 
-        visit(&jar.path, &mut nested)?;
+        if visit(&jar.path, &mut nested)? {
+            break;
+        }
     }
 
     Ok(())

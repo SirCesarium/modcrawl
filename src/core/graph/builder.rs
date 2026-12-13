@@ -145,12 +145,12 @@ fn embedded_has_mixins<R: Read + Seek>(manager: &mut ZipManager<R>) -> Result<bo
     let mut found = false;
 
     visit_embedded(manager, |_path, nested| {
-        found |= nested
+        found = nested
             .entries()?
             .iter()
             .any(|entry| !entry.is_dir && is_mixin_config(&entry.name));
 
-        Ok(())
+        Ok(found)
     })?;
 
     Ok(found)

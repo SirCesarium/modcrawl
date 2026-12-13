@@ -45,7 +45,7 @@ pub(crate) fn scan_mod_side<R: Read + Seek>(manager: &mut ZipManager<R>) -> Resu
 
     visit_embedded(manager, |_path, nested| {
         scan_archive_mod_side(nested, &mut sides)?;
-        Ok(())
+        Ok(false)
     })?;
 
     if sides.is_empty() {

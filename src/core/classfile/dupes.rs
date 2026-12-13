@@ -158,7 +158,9 @@ impl ClassIndex {
         // The nested jar is a second holder of the same class names, so it
         // needs its own label to be told apart from the outer file.
         visit_embedded(manager, |path, nested| {
-            self.add_entries(nested, &format!("{label}!/{path}"))
+            self.add_entries(nested, &format!("{label}!/{path}"))?;
+
+            Ok(false)
         })
     }
 

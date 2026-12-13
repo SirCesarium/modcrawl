@@ -147,7 +147,7 @@ where
         scan.items.extend(embedded.items);
         scan.skipped.extend(embedded.skipped);
 
-        Ok(())
+        Ok(false)
     })?;
 
     Ok(scan)

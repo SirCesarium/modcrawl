@@ -269,7 +269,9 @@ fn secondary_metadata_side<R: Read + Seek>(mng: &mut ZipManager<R>) -> Option<Si
         .ok()?
         .iter()
         .filter(|entry| !entry.is_dir)
-        .map(|entry| entry.name.clone())
+        .map(|entry| entry.name.as_str())
+        .filter(|name| matches!(*name, "fabric.mod.json" | "quilt.mod.json"))
+        .map(str::to_owned)
         .collect();
 
     let mut both = None;
@@ -412,7 +414,7 @@ fn entrypoint_side_from_keys<'a>(keys: impl Iterator<Item = &'a str>) -> Side {
 fn environment_side(value: &str) -> Side {
     match value.trim().to_ascii_lowercase().as_str() {
         "client" => Side::Client,
-        "server" => Side::Server,
+        "server" | "dedicated_server" => Side::Server,
         "*" | "both" => Side::Both,
         _ => Side::Unknown,
     }
@@ -540,7 +542,7 @@ fn mixin_side<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Side> {
             }
         }
 
-        Ok(())
+        Ok(false)
     })?;
 
     Ok(counts.side())
@@ -709,6 +711,15 @@ mod tests {
             }"#,
         );
         assert_eq!(classify(&loader), Side::Server);
+
+        let dedicated = quilt(
+            r#"{
+                "schema_version": 1,
+                "quilt_loader": {"id": "example", "version": "1.0.0"},
+                "minecraft": {"environment": "dedicated_server"}
+            }"#,
+        );
+        assert_eq!(classify(&dedicated), Side::Server);
 
         let without = quilt(
             r#"{"schema_version": 1, "quilt_loader": {"id": "example", "version": "1.0.0"}}"#,
