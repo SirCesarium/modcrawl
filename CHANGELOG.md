@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-13
+
 ### Fixed
 
 - `side` ignores Fabric and Quilt entrypoints whose list is empty, so an empty
