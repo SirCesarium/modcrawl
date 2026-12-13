@@ -143,7 +143,7 @@ pub(crate) fn side_from_metadata<R: Read + Seek>(
     let side = match classify(metadata) {
         Side::Unknown => {
             // Fallback 1: mixin config sections.
-            match mixin_side(mng)? {
+            match mixin_counts(mng)?.side() {
                 Side::Unknown => {
                     // Fallback 2: bytecode @Mod/@OnlyIn annotations (Forge / NeoForge).
                     #[cfg(feature = "classfile")]
@@ -170,12 +170,13 @@ pub(crate) fn side_from_metadata<R: Read + Seek>(
 /// client-only.
 ///
 /// Loaders default `environment`/`side` to `both`, so client mods routinely
-/// declare it without ever running server-side code. This only fires when every
-/// mixin sits in a `client` section, no `data/` payload is shipped, no
-/// entrypoint initialises on both sides, and no class references
-/// `net/minecraft/server/`. Any contrary evidence keeps `both`, the safe
-/// direction: a mod wrongly reported as client would be dropped from servers
-/// that need it.
+/// declare it without ever running server-side code. The archive must show
+/// client-only code: every mixin sits in a `client` section, or no mixin config
+/// is shipped and every non-empty entrypoint is client-side. Either way it must
+/// also ship no `data/` payload, no entrypoint that initialises on both sides,
+/// and no class referencing `net/minecraft/server/`. Any contrary evidence
+/// keeps `both`, the safe direction: a mod wrongly reported as client would be
+/// dropped from servers that need it.
 ///
 /// # Errors
 ///
@@ -185,11 +186,15 @@ fn refine_both_side<R: Read + Seek>(
     metadata: &ModMetadata,
     side: Side,
 ) -> Result<Side> {
-    if side != Side::Both
-        || mixin_side(mng)? != Side::Client
-        || ships_server_data(mng)?
-        || initialises_on_both_sides(metadata)
-    {
+    if side != Side::Both || ships_server_data(mng)? || initialises_on_both_sides(metadata) {
+        return Ok(side);
+    }
+
+    let counts = mixin_counts(mng)?;
+    let client_evidence = counts.side() == Side::Client
+        || (counts.is_empty() && entrypoints_are_client_only(metadata));
+
+    if !client_evidence {
         return Ok(side);
     }
 
@@ -217,17 +222,18 @@ fn initialises_on_both_sides(metadata: &ModMetadata) -> bool {
     match metadata {
         ModMetadata::Fabric(m) => m
             .entrypoints
-            .keys()
-            .any(|key| is_both_sides_entrypoint(key)),
+            .iter()
+            .any(|(key, value)| is_both_sides_entrypoint(key) && entrypoint_has_body(value)),
         ModMetadata::Quilt(m) => {
             let entrypoints = m
                 .quilt_loader
                 .entrypoints
                 .as_ref()
                 .or(m.entrypoints.as_ref());
-            entrypoints
-                .and_then(Value::as_object)
-                .is_some_and(|map| map.keys().any(|key| is_both_sides_entrypoint(key)))
+            entrypoints.and_then(Value::as_object).is_some_and(|map| {
+                map.iter()
+                    .any(|(key, value)| is_both_sides_entrypoint(key) && entrypoint_has_body(value))
+            })
         }
         _ => false,
     }
@@ -360,7 +366,11 @@ fn quilt_side(m: &QuiltModMetadata) -> Side {
         .as_ref()
         .or(m.entrypoints.as_ref());
     let ep_side = if let Some(Value::Object(map)) = eps {
-        entrypoint_side_from_keys(map.keys().map(String::as_str))
+        entrypoint_side_from_keys(
+            map.iter()
+                .filter(|(_, value)| entrypoint_has_body(value))
+                .map(|(key, _)| key.as_str()),
+        )
     } else {
         Side::Unknown
     };
@@ -376,7 +386,24 @@ fn quilt_side(m: &QuiltModMetadata) -> Side {
 /// Returns `Side::Unknown` when the map is empty or contains only unrecognised
 /// keys so the caller can proceed to the next fallback.
 fn entrypoint_side(map: &BTreeMap<String, Value>) -> Side {
-    entrypoint_side_from_keys(map.keys().map(String::as_str))
+    entrypoint_side_from_keys(
+        map.iter()
+            .filter(|(_, value)| entrypoint_has_body(value))
+            .map(|(key, _)| key.as_str()),
+    )
+}
+
+/// Whether an entrypoint key registers anything.
+///
+/// Loaders default missing lists to empty arrays, and generators emit
+/// `"main": []` for a mod with no initialiser. An empty list initialises
+/// nothing, so it must not imply a side.
+fn entrypoint_has_body(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => !items.is_empty(),
+        Value::Null => false,
+        _ => true,
+    }
 }
 
 fn entrypoint_side_from_keys<'a>(keys: impl Iterator<Item = &'a str>) -> Side {
@@ -408,6 +435,57 @@ fn entrypoint_side_from_keys<'a>(keys: impl Iterator<Item = &'a str>) -> Side {
         (true, true) => Side::Both,
         (false, false) => Side::Unknown,
     }
+}
+
+/// Whether the mod declares only non-empty client entrypoints.
+///
+/// This is narrower than [`entrypoint_side`]: it demands a client entrypoint,
+/// rejects any recognised entrypoint that runs elsewhere, and treats
+/// third-party hook keys (`modmenu`, `emi`, …) as neutral, matching
+/// [`entrypoint_side_from_keys`]. Metadata for other loaders never qualifies.
+fn entrypoints_are_client_only(metadata: &ModMetadata) -> bool {
+    match metadata {
+        ModMetadata::Fabric(m) => entrypoints_are_client_only_from(
+            m.entrypoints
+                .iter()
+                .map(|(key, value)| (key.as_str(), value)),
+        ),
+        ModMetadata::Quilt(m) => {
+            let entrypoints = m
+                .quilt_loader
+                .entrypoints
+                .as_ref()
+                .or(m.entrypoints.as_ref());
+            entrypoints.and_then(Value::as_object).is_some_and(|map| {
+                entrypoints_are_client_only_from(
+                    map.iter().map(|(key, value)| (key.as_str(), value)),
+                )
+            })
+        }
+        _ => false,
+    }
+}
+
+fn entrypoints_are_client_only_from<'a>(
+    entries: impl Iterator<Item = (&'a str, &'a Value)>,
+) -> bool {
+    let mut has_client = false;
+
+    for (key, value) in entries {
+        if !entrypoint_has_body(value) {
+            continue;
+        }
+
+        match key.strip_prefix("minecraft:").unwrap_or(key) {
+            "client" | "client_init" => has_client = true,
+            "main" | "init" | "preLaunch" | "server" | "server_init" | "dedicated_server" => {
+                return false;
+            }
+            _ => {}
+        }
+    }
+
+    has_client
 }
 
 /// Map a Fabric/Quilt `environment` value to a side.
@@ -518,15 +596,14 @@ fn unanimous(sides: impl IntoIterator<Item = Side>) -> Side {
     }
 }
 
-/// Side implied by the mixin configs shipped in the artifact.
+/// Mixin entries implied by the configs shipped in the artifact.
 ///
-/// This only runs when the metadata declared no side. A `*.mixins.json` sorts
-/// its mixins into `client` and `server` sections, while the `mixins` section
-/// applies to both sides, so a mod whose mixins all sit in one sided section
-/// runs there. Common mixins, mixins on both sides, or no mixin at all stay
-/// [`Side::Unknown`]. Configs that cannot be read or parsed are ignored, so a
-/// broken one never fails classification.
-fn mixin_side<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Side> {
+/// Returns the counts rather than a side so callers can tell "no mixin config"
+/// from "configs that do not name a side". A `*.mixins.json` sorts its mixins
+/// into `client` and `server` sections, while the `mixins` section applies to
+/// both sides. Configs that cannot be read or parsed are ignored, so a broken
+/// one never fails classification.
+fn mixin_counts<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<MixinCounts> {
     let mut counts = MixinCounts::default();
 
     for name in mixin_configs(mng)? {
@@ -545,7 +622,7 @@ fn mixin_side<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Side> {
         Ok(false)
     })?;
 
-    Ok(counts.side())
+    Ok(counts)
 }
 
 /// Names of the mixin configs at the root of one archive.
@@ -571,6 +648,11 @@ struct MixinCounts {
 }
 
 impl MixinCounts {
+    /// Whether no config contributed any mixin.
+    fn is_empty(&self) -> bool {
+        self.client == 0 && self.server == 0 && self.common == 0
+    }
+
     /// Count the `client`, `server`, and `mixins` sections of one config.
     fn add(&mut self, raw: &str) {
         let Ok(config) = serde_json::from_str::<Value>(raw) else {
@@ -682,6 +764,48 @@ mod tests {
                 "entrypoints":{"client":["com.example.Client"],"modmenu":["com.example.Menu"]}}"#,
         );
         assert_eq!(classify(&silent), Side::Client);
+    }
+
+    #[test]
+    fn fabric_empty_entrypoints_are_ignored() {
+        let empty_main = fabric(
+            r#"{"schemaVersion":1,"id":"example","version":"1.0.0",
+                "entrypoints":{"main":[]}}"#,
+        );
+        assert_eq!(classify(&empty_main), Side::Unknown);
+
+        let client = fabric(
+            r#"{"schemaVersion":1,"id":"example","version":"1.0.0",
+                "entrypoints":{"main":[],"client":["com.example.Client"]}}"#,
+        );
+        assert_eq!(classify(&client), Side::Client);
+
+        let server = fabric(
+            r#"{"schemaVersion":1,"id":"example","version":"1.0.0",
+                "entrypoints":{"main":[],"server":["com.example.Server"]}}"#,
+        );
+        assert_eq!(classify(&server), Side::Server);
+    }
+
+    #[test]
+    fn quilt_empty_entrypoints_are_ignored() {
+        let empty_main = quilt(
+            r#"{
+                "schema_version": 1,
+                "quilt_loader": {"id": "example", "version": "1.0.0",
+                    "entrypoints": {"main": []}}
+            }"#,
+        );
+        assert_eq!(classify(&empty_main), Side::Unknown);
+
+        let client = quilt(
+            r#"{
+                "schema_version": 1,
+                "quilt_loader": {"id": "example", "version": "1.0.0",
+                    "entrypoints": {"main": [], "client": ["com.example.Client"]}}
+            }"#,
+        );
+        assert_eq!(classify(&client), Side::Client);
     }
 
     #[test]

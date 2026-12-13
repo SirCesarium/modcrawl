@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `side` ignores Fabric and Quilt entrypoints whose list is empty, so an empty
+  `main`/`init` no longer invents an initializer that runs on both sides. A mod
+  with only non-empty client entrypoints now narrows from `both` to `client`
+  when no mixin config, `data/` payload or server class reference says
+  otherwise.
+
 ## [1.0.0] - 2026-12-13
 
 ### Changed

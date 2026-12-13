@@ -76,10 +76,12 @@ for two loaders also uses the other loader's explicit side when its own is
 inconclusive.
 
 A mod classified `both` narrows to `client` only when the archive looks
-client-only: every mixin sits in a `client` section (at least one), there is no
-`data/` payload, no entrypoint runs on both sides, and no class references
-`net/minecraft/server/`. This is still a heuristic; the absence of server
-references does not prove a mod never runs server-side code. Any contrary
+client-only: either every mixin sits in a `client` section (at least one), or the
+archive ships no mixin config and every non-empty entrypoint is client-side. In
+both cases there is no `data/` payload, no entrypoint runs on both sides, and no
+class references `net/minecraft/server/`. Entrypoint keys with an empty list are
+ignored because they register nothing. This is still a heuristic; the absence of
+server references does not prove a mod never runs server-side code. Any contrary
 evidence keeps `both`; a false `client` would drop a mod a server needs.
 
 ## JSON

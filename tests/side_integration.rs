@@ -200,6 +200,143 @@ fn test_side_main_entrypoint_keeps_both() {
     assert_eq!(side(jar.path()).expect("failed to classify"), Side::Both);
 }
 
+/// An empty `main` list registers nothing, so it must not block narrowing a
+/// client-only mixin set from `both` to `client`.
+#[test]
+fn test_side_empty_main_entrypoint_does_not_block_client_mixins() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "emptymain",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {"main": [], "client": ["com.example.EmptyMainClient"]}
+    }"#;
+    let mixins =
+        r#"{"required":true,"package":"com.example.mixin","mixins":[],"client":["MixinScreen"]}"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("emptymain.mixins.json", mixins.as_bytes()),
+        (
+            "com/example/EmptyMainClient.class",
+            common::FAKE_CLASS_BYTES,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Client);
+}
+
+/// With no mixin config, a declared `both` whose only non-empty entrypoint is
+/// client-side narrows to `client`.
+#[test]
+fn test_side_client_entrypoints_only_narrow_both_to_client() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "clienthooks",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {
+        "main": [],
+        "client": ["com.example.ClientHooks"],
+        "modmenu": ["com.example.ClientHooksMenu"]
+      }
+    }"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("com/example/ClientHooks.class", common::FAKE_CLASS_BYTES),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Client);
+}
+
+/// Common mixins apply to both sides, so they keep a client entrypoint from
+/// narrowing the side.
+#[test]
+fn test_side_common_mixin_keeps_client_entrypoints_both() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "commonmixin",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {"client": ["com.example.CommonMixinClient"]}
+    }"#;
+    let mixins =
+        r#"{"required":true,"package":"com.example.mixin","mixins":["MixinLevel"],"client":[]}"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("commonmixin.mixins.json", mixins.as_bytes()),
+        (
+            "com/example/CommonMixinClient.class",
+            common::FAKE_CLASS_BYTES,
+        ),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Both);
+}
+
+/// A `data/` payload is server-side content, so a client entrypoint alone does
+/// not narrow the side.
+#[test]
+fn test_side_data_keeps_client_entrypoints_both() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "dataful",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {"client": ["com.example.DatafulClient"]}
+    }"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("com/example/DatafulClient.class", common::FAKE_CLASS_BYTES),
+        ("data/dataful/recipe/thing.json", b"{}"),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Both);
+}
+
+/// A non-empty `main` entrypoint initialises on both sides, so the client
+/// entrypoint cannot narrow the side.
+#[test]
+fn test_side_main_entrypoint_keeps_client_entrypoints_both() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "bothhooks",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {
+        "main": ["com.example.BothHooks"],
+        "client": ["com.example.BothHooksClient"]
+      }
+    }"#;
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("com/example/BothHooks.class", common::FAKE_CLASS_BYTES),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Both);
+}
+
+/// A class that touches `net/minecraft/server/` keeps a client entrypoint from
+/// narrowing the side.
+#[cfg(feature = "classfile")]
+#[test]
+fn test_side_server_class_keeps_client_entrypoints_both() {
+    let manifest = r#"{
+      "schemaVersion": 1,
+      "id": "serverish",
+      "version": "1.0.0",
+      "environment": "*",
+      "entrypoints": {"client": ["com.example.ServerishClient"]}
+    }"#;
+    let server_class: &[u8] =
+        b"\xca\xfe\xba\xbe\x00\x00\x00\x34net/minecraft/server/MinecraftServer";
+    let jar = common::TempJar::from_entries(&[
+        ("fabric.mod.json", manifest.as_bytes()),
+        ("com/example/Serverish.class", server_class),
+    ]);
+
+    assert_eq!(side(jar.path()).expect("failed to classify"), Side::Both);
+}
+
 #[test]
 fn test_side_unknown_jar() {
     let jar = common::TempJar::from_entries(&[("hello.txt", b"not a mod")]);
