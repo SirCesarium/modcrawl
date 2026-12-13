@@ -12,8 +12,8 @@ use crate::core::classfile::{ConflictEntry, DupEntry};
 /// Render duplicates, grouped by file pair or by class.
 ///
 /// By default only pairs whose bytes differ are shown; `all` includes the
-/// byte-identical copies, which rarely need attention. The caller groups and
-/// sorts the pairs once for both the page count and the table.
+/// copies whose size and CRC32 match, which rarely need attention. The caller
+/// groups and sorts the pairs once for both the page count and the table.
 pub(crate) fn render(
     entries: &[DupEntry],
     pairs: Option<&[ConflictEntry]>,
@@ -115,9 +115,9 @@ fn render_pairs(entries: &[DupEntry], pairs: &[ConflictEntry], all: bool, page: 
         .collect();
 
     let note = if all {
-        "IDENTICAL rows store the same bytes; they cannot conflict at runtime."
+        "MATCH rows share a size and CRC32; they are almost certainly the same bytes."
     } else {
-        "Byte-identical pairs stay hidden until --all."
+        "Matching pairs stay hidden until --all."
     };
 
     let section = Section {
@@ -146,20 +146,20 @@ fn title(detail: &str) -> String {
     )
 }
 
-/// Note that only byte-identical copies exist.
+/// Note that only copies with matching fingerprints exist.
 fn print_hidden(entries: &[DupEntry]) {
     no_results(&format!(
-        "No divergent copies: all {} duplicate classes are byte-identical (use --all to list them).",
+        "No divergent copies: all {} duplicate classes have matching size and CRC32 (use --all to list them).",
         entries.len()
     ));
 }
 
-/// `CONFLICT` in red, `IDENTICAL` in secondary text.
+/// `CONFLICT` in red, `MATCH` in secondary text.
 fn state_cell(differs: bool) -> Cell {
     if differs {
         styled_cell(Style::new().fg_color(Some(RED)), "CONFLICT")
     } else {
-        styled_cell(muted(), "IDENTICAL")
+        styled_cell(muted(), "MATCH")
     }
 }
 

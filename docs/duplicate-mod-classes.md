@@ -1,7 +1,7 @@
 ---
 title: "Find duplicate classes"
 seoTitle: "Find duplicate Minecraft mod classes"
-description: "Find duplicate classes between Minecraft mods and plugins, separate byte-identical copies from divergent ones, and decide which collisions matter."
+description: "Find duplicate classes between Minecraft mods and plugins, separate copies with matching size and CRC32 from divergent ones, and decide which collisions matter."
 topics:
   - "CLI"
   - "Class files"
@@ -12,7 +12,8 @@ updated: "2026-12-11 UTC-4"
 Two mods that ship the same class create a collision. Which copy the game loads
 can depend on order, so behavior may change between machines or versions.
 `modcrawl dupes` finds those classes across a folder, including classes hidden
-inside nested JARs, and reports whether the copies are byte-identical or differ.
+inside nested JARs, and reports whether the copies match in size and CRC32 or
+differ.
 
 ## Find the collisions
 
@@ -29,11 +30,11 @@ DUPLICATE CLASSES  1 pair  ·  442 shared  ·  55 differ
 FILE A         FILE B         STATE     SHARED  DIFFER
 mods/a.jar     mods/b.jar     CONFLICT     442      55
 
-Byte-identical pairs stay hidden until --all.
+Matching pairs stay hidden until --all.
 ```
 
-A pair marked `IDENTICAL` has `DIFFER 0` and is hidden unless you pass `--all`;
-identical copies do not change behavior.
+A pair marked `MATCH` has `DIFFER 0` and is hidden unless you pass `--all`;
+matching copies almost always store the same bytes and do not change behavior.
 
 ## Group the output by class
 
@@ -71,7 +72,7 @@ files are ignored, because they overlap constantly and rarely cause crashes. Use
 
 A duplicate class does not prove that two mods cannot run together:
 
-- Identical copies are harmless to the JVM.
+- Copies with matching size and CRC32 are almost always harmless to the JVM.
 - Divergent copies make load order matter, but many loaders pick one version of
   a nested library and keep running.
 - Paper gives each plugin its own classloader, so copies across plugins do not

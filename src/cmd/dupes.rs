@@ -45,11 +45,11 @@ pub struct Args {
     )]
     pub json: bool,
 
-    /// Also list duplicates whose copies are byte-identical.
+    /// Also list duplicates whose copies match in size and CRC32.
     #[arg(
         short = 'a',
         long,
-        help = "Also list duplicates whose copies are byte-identical"
+        help = "Also list duplicates whose copies match in size and CRC32"
     )]
     pub all: bool,
 

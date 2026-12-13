@@ -34,7 +34,7 @@ const usage = `## Commands
 | \`modcrawl classes <path>\` | Every class file, its Java version and access flags. |
 | \`modcrawl grep <pattern> <path>\` | Class, method, field and string references in class constant pools. |
 | \`modcrawl mixins <path>\` | Mixin targets, shared targets and method-level conflicts. |
-| \`modcrawl dupes <path>\` | Classes that appear in more than one JAR, separating byte-identical copies from ones that differ. |
+| \`modcrawl dupes <path>\` | Classes that appear in more than one JAR, separating copies with matching size and CRC32 from ones that differ. |
 
 Common options: \`-j, --json\`, \`--strict\`, \`--quiet\`, and the shared directory scanning flags. See the command reference for the full list and exit codes.`;
 

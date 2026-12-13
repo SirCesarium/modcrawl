@@ -111,7 +111,7 @@ fn identical_copies_need_all() {
     assert_eq!(with_all.status.code(), Some(0));
     let stdout = String::from_utf8_lossy(&with_all.stdout);
     assert!(
-        stdout.contains("IDENTICAL"),
+        stdout.contains("MATCH"),
         "--all must list identical copies: {stdout}"
     );
 }
