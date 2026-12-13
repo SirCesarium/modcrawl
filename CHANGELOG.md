@@ -12,6 +12,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `Error::Archive` is `#[non_exhaustive]`, so new fields can ship without a
   breaking change.
+- YAML metadata is parsed with `serde-saphyr` 3.0, so `Error::Yaml` carries the
+  3.0 error type.
 - The `ModHandler` trait documents its extension limits and the policy that new
   trait methods ship with default implementations.
 - The `modcrawl::core` paths are documented as supported API, together with the
