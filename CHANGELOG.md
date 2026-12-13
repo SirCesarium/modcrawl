@@ -6,10 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-12
+## [1.0.0] - 2026-12-13
 
 ### Changed
 
+- `Error::Archive` is `#[non_exhaustive]`, so new fields can ship without a
+  breaking change.
+- The `ModHandler` trait documents its extension limits and the policy that new
+  trait methods ship with default implementations.
+- The `modcrawl::core` paths are documented as supported API, together with the
+  compatibility policy for `#[non_exhaustive]` types and JSON output.
 - Long text output is paged only when stdout is a terminal. `--page` and
   `--per-page` opt into paging in a pipe or file, and `--no-paging` always
   prints the complete output.
@@ -34,6 +40,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `DepKind::is_positive()` is public and reports whether a kind describes a
+  wanted dependency rather than an incompatibility or an ordering-only entry.
 - `--page`, `--per-page`, and `--no-paging` on `classes`, `grep`, `mixins`,
   `dupes`, `metadata`, and `dep`.
 - `classes --match` and `grep --class` (alias `--match`) keep only class paths
