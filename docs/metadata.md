@@ -105,6 +105,7 @@ loader does not print that information as a field.
 | Name           | —             | `Name`         | —                  | `Name`         | `Name`                                          |
 | Authors        | `Authors`     | `Contributors` | `Authors`          | `Authors`      | `Authors`                                       |
 | License        | `License`     | `License`      | `License`          | —              | —                                               |
+| Provides       | `Provides`    | `Provides`     | —                  | —              | `Provides`                                      |
 | Loader version | —             | —              | `Loader Version`   | —              | —                                               |
 | Entry point    | —             | —              | —                  | —              | `Main`                                          |
 

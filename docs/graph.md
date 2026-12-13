@@ -66,10 +66,11 @@ the archive's dependencies. `ModNode` keeps them together:
 | `features`     | Archive features detected without parsing class files. |
 | `entries`      | Outer entry names, when requested.                     |
 
-`ModEntry` holds `id`, `version`, `name`, `authors`, and `provides`. Fabric's
-`provides` aliases are registered as providers, so a dependency on an alias
-finds the archive that declares it. `entries()` on `ModMetadata` produces the
-same list for one archive.
+`ModEntry` holds `id`, `version`, `name`, `authors`, and `provides`. Every
+loader that declares aliases (Fabric, Quilt, Bukkit, Paper, and Velocity)
+registers them as providers, so a dependency on an alias finds the archive that
+declares it. `entries()` on `ModMetadata` produces the same list for one
+archive.
 
 `JarFeatures` records `mixins`, `jar_in_jar`, `datapack`, `resourcepack`,
 `access_widener`, `services`, and `native`.
@@ -93,8 +94,9 @@ All indices returned by the queries refer to `graph.nodes()`.
 | `report()`                                 | A serializable `GraphReport` with the nodes and every finding.           |
 
 `optional` includes `Optional`, `Recommended`, and `Suggested` edges. `Required`
-edges are always counted; `LoadBefore` is ordering and `Incompatible` is
-negative, so neither is ever a positive edge.
+edges are always counted, including required entries that also declare load
+order. Ordering-only (`LoadOrder`) entries and `Incompatible` declarations are
+never positive edges.
 
 `orphans_if_removed` follows the cleanup direction. Removing a mod leaves its
 own dependencies without a consumer, and those dependencies can leave theirs

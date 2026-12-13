@@ -65,8 +65,9 @@ and `unknown`.
 
 The side values are `client`, `server`, `both`, and `unknown`.
 
-`--id` matches declared identities only. A Fabric `provides` alias is a
-capability used to resolve dependencies, not a second id.
+`--id` matches declared identities only. A `provides` alias (Fabric, Quilt,
+Bukkit, Paper, or Velocity) is a capability used to resolve dependencies, not a
+second id.
 
 `--entry` sees the outer archive's entries. `*` matches any characters, including
 `/`, so `--entry 'com/example/*'` can select a package without listing every

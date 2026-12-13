@@ -31,8 +31,8 @@ pub use crate::core::loaders::paper::metadata::{
     PaperDependencies, PaperDependencyEntry, PaperPluginMetadata,
 };
 pub use crate::core::loaders::quilt::metadata::{
-    QuiltContact, QuiltDep, QuiltLoader, QuiltMetadataInfo, QuiltMinecraft, QuiltModMetadata,
-    QuiltVersions, StringOrList,
+    QuiltContact, QuiltDep, QuiltDepEntry, QuiltLoader, QuiltMetadataInfo, QuiltMinecraft,
+    QuiltModMetadata, QuiltProvides, QuiltVersionSpec, QuiltVersions, StringOrList,
 };
 pub use crate::core::loaders::velocity::metadata::{VelocityDependency, VelocityPluginMetadata};
 
@@ -53,8 +53,8 @@ pub struct ModEntry {
     pub authors: Vec<String>,
     /// Additional identifiers this entry satisfies.
     ///
-    /// Fabric's `provides` list is the only loader that declares aliases
-    /// today; the field stays empty for the rest.
+    /// Fabric, Quilt, Bukkit, Paper, and Velocity declare aliases. Forge and
+    /// legacy Forge have no equivalent field and stay empty.
     pub provides: Vec<String>,
 }
 
@@ -181,7 +181,12 @@ impl ModMetadata {
                     .keys()
                     .cloned()
                     .collect(),
-                provides: Vec::new(),
+                provides: m
+                    .quilt_loader
+                    .provides
+                    .iter()
+                    .map(|provided| provided.id().to_owned())
+                    .collect(),
             }],
             Self::ForgeLegacy(entries) => entries
                 .iter()
@@ -225,31 +230,40 @@ impl ModMetadata {
                 &m.version,
                 &m.authors,
                 m.author.as_deref(),
+                &m.provides,
             )],
             Self::Bungee(m) => vec![plugin_entry(
                 &m.name,
                 &m.version,
                 &m.authors,
                 m.author.as_deref(),
+                &[],
             )],
             Self::Paper(m) => vec![plugin_entry(
                 &m.name,
                 &m.version,
                 &m.authors,
                 m.author.as_deref(),
+                &m.provides,
             )],
             Self::Velocity(m) => vec![ModEntry {
                 id: m.id.clone(),
                 version: m.version.clone(),
                 name: m.name.clone(),
                 authors: m.authors.clone(),
-                provides: Vec::new(),
+                provides: m.provides.clone(),
             }],
         }
     }
 }
 
-fn plugin_entry(name: &str, version: &str, authors: &[String], author: Option<&str>) -> ModEntry {
+fn plugin_entry(
+    name: &str,
+    version: &str,
+    authors: &[String],
+    author: Option<&str>,
+    provides: &[String],
+) -> ModEntry {
     let mut names = authors.to_vec();
     if let Some(author) = author {
         push_author(&mut names, author);
@@ -260,7 +274,7 @@ fn plugin_entry(name: &str, version: &str, authors: &[String], author: Option<&s
         version: Some(version.to_owned()),
         name: Some(name.to_owned()),
         authors: names,
-        provides: Vec::new(),
+        provides: provides.to_vec(),
     }
 }
 
@@ -389,5 +403,45 @@ fn read_embedded<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<ModMetadata>
         Err(_) => Err(Error::UnsupportedMetadata(String::from(
             "malformed metadata caused parser panic",
         ))),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    const PLUGIN: &str = "name: Test\nversion: '1.0'\nmain: com.example.Main\nprovides: [Alias]\n";
+
+    #[test]
+    fn plugin_provides_reach_entries() {
+        let bukkit = ModMetadata::Bukkit(bukkit::metadata::parse(PLUGIN).unwrap());
+        let paper = ModMetadata::Paper(paper::metadata::parse(PLUGIN).unwrap());
+        let velocity = ModMetadata::Velocity(
+            velocity::metadata::parse(r#"{"id":"test","provides":["Alias"]}"#).unwrap(),
+        );
+
+        for metadata in [bukkit, paper, velocity] {
+            assert_eq!(metadata.entries()[0].provides, ["Alias"]);
+        }
+    }
+
+    #[test]
+    fn quilt_provides_reach_entries() {
+        let metadata = ModMetadata::Quilt(Box::new(
+            quilt::metadata::parse(
+                r#"{
+                    "schema_version": 1,
+                    "quilt_loader": {
+                        "id": "test",
+                        "version": "1.0.0",
+                        "provides": ["Alias", {"id": "VersionedAlias", "version": "2.0.0"}]
+                    }
+                }"#,
+            )
+            .unwrap(),
+        ));
+
+        assert_eq!(metadata.entries()[0].provides, ["Alias", "VersionedAlias"]);
     }
 }
