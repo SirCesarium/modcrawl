@@ -176,8 +176,9 @@ impl DependencyGraph {
     /// Nodes that would lose every remaining required dependent if `id` were
     /// removed, including the cascade through their own dependencies.
     ///
-    /// A dependency counts only when its kind is positive; `load-before` and
-    /// `incompatible` edges are ordering or negative, not support.
+    /// A dependency counts only when its kind is positive; ordering-only and
+    /// `incompatible` entries are not support. A required entry that also
+    /// declares load order still counts.
     #[must_use]
     pub fn orphans_if_removed(&self, id: &str, include_optional: bool) -> Vec<usize> {
         let removed: BTreeSet<usize> = self.providers(id).iter().copied().collect();
@@ -420,7 +421,7 @@ fn is_platform_dependency(id: &str) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::core::dep::types::{DepEntry, VersionRange};
+    use crate::core::dep::types::{DepEntry, LoadOrder, VersionRange};
     use crate::core::detect_mod_type::{ForgeModFormat, ModType};
     use crate::core::metadata::ModEntry;
     use crate::core::side::Side;
@@ -511,6 +512,34 @@ mod tests {
             files(&graph, graph.transitive_dependents_of("gamma", false)),
             ["a.jar", "b.jar"]
         );
+    }
+
+    #[test]
+    fn ordered_required_dependency_stays_a_presence_edge() {
+        let mut dependent = node("a.jar", "alpha", &[("beta", DepKind::Required)]);
+        dependent.dependencies[0] = dependent.dependencies[0]
+            .clone()
+            .with_load_order(LoadOrder::Before);
+
+        let mut missing = node("c.jar", "gamma", &[("absent", DepKind::Required)]);
+        missing.dependencies[0] = missing.dependencies[0]
+            .clone()
+            .with_load_order(LoadOrder::After);
+
+        let graph = DependencyGraph::new(vec![dependent, node("b.jar", "beta", &[]), missing]);
+
+        assert_eq!(
+            files(&graph, graph.dependencies_of("alpha", false)),
+            ["b.jar"]
+        );
+        assert_eq!(
+            files(&graph, graph.orphans_if_removed("alpha", false)),
+            ["b.jar"]
+        );
+
+        let missing_deps = graph.missing_dependencies();
+        assert_eq!(missing_deps.len(), 1);
+        assert_eq!(missing_deps[0].id, "absent");
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use serde_saphyr::from_str;
 
-use super::super::super::dep::types::{DepEntry, DepKind, VersionRange};
+use super::super::super::dep::types::{DepEntry, DepKind, LoadOrder, VersionRange};
 use super::metadata::BukkitPluginMetadata;
 use crate::error::Result;
 
@@ -16,25 +16,24 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
     let mut deps = Vec::new();
 
     for name in meta.depend {
-        deps.push(DepEntry {
+        deps.push(DepEntry::new(
             name,
-            kind: DepKind::Required,
-            version_range: VersionRange::parse(None),
-        });
+            DepKind::Required,
+            VersionRange::parse(None),
+        ));
     }
     for name in meta.softdepend {
-        deps.push(DepEntry {
+        deps.push(DepEntry::new(
             name,
-            kind: DepKind::Optional,
-            version_range: VersionRange::parse(None),
-        });
+            DepKind::Optional,
+            VersionRange::parse(None),
+        ));
     }
     for name in meta.loadbefore {
-        deps.push(DepEntry {
-            name,
-            kind: DepKind::LoadBefore,
-            version_range: VersionRange::parse(None),
-        });
+        deps.push(
+            DepEntry::new(name, DepKind::LoadOrder, VersionRange::parse(None))
+                .with_load_order(LoadOrder::Before),
+        );
     }
 
     Ok(deps)
@@ -44,7 +43,7 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
 #[allow(clippy::unwrap_used, clippy::default_trait_access)]
 mod tests {
     use super::*;
-    use crate::core::dep::types::DepKind;
+    use crate::core::dep::types::{DepKind, LoadOrder};
 
     #[test]
     fn extract_depend_softdepend_loadbefore() {
@@ -70,10 +69,9 @@ loadbefore: [OtherPlugin]
             deps.iter()
                 .any(|d| d.name == "PlaceholderAPI" && d.kind == DepKind::Optional)
         );
-        assert!(
-            deps.iter()
-                .any(|d| d.name == "OtherPlugin" && d.kind == DepKind::LoadBefore)
-        );
+        assert!(deps.iter().any(|d| d.name == "OtherPlugin"
+            && d.kind == DepKind::LoadOrder
+            && d.load_order == Some(LoadOrder::Before)));
     }
 
     #[test]

@@ -20,32 +20,53 @@ pub enum DepKind {
     Incompatible,
     /// The dependency is discouraged but allowed.
     Discouraged,
-    /// The dependency must load before this mod.
-    LoadBefore,
+    /// The entry only declares load order; presence is not required.
+    LoadOrder,
 }
 
 impl DepKind {
-    /// Returns the precedence used when duplicate dependency names are merged.
-    ///
-    /// A higher value wins, so `Required` overrides a softer declaration.
+    /// Whether this kind declares that the dependency must be present.
     #[must_use]
-    pub fn priority(self) -> u8 {
-        match self {
-            Self::Required => 5,
-            Self::LoadBefore => 4,
-            Self::Optional => 3,
-            Self::Recommended => 2,
-            Self::Suggested => 1,
-            Self::Incompatible | Self::Discouraged => 0,
-        }
+    pub fn is_required(self) -> bool {
+        self == Self::Required
+    }
+
+    /// Whether this kind is a presence requirement or suggestion.
+    #[must_use]
+    pub(crate) fn is_positive(self) -> bool {
+        matches!(
+            self,
+            Self::Required | Self::Optional | Self::Recommended | Self::Suggested
+        )
     }
 
     fn marker(self) -> &'static str {
         match self {
             Self::Required => "*",
             Self::Optional | Self::Recommended | Self::Suggested => "-",
-            Self::LoadBefore => "<",
+            Self::LoadOrder => "<",
             Self::Incompatible | Self::Discouraged => "!",
+        }
+    }
+}
+
+/// The order in which this mod must load relative to a dependency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub enum LoadOrder {
+    /// This mod must load before the dependency.
+    Before,
+    /// This mod must load after the dependency.
+    After,
+}
+
+impl LoadOrder {
+    /// Returns the lowercase label used in human-readable output.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Before => "before",
+            Self::After => "after",
         }
     }
 }
@@ -70,12 +91,13 @@ impl VersionRange {
     /// Parses a raw version constraint into structured bounds.
     ///
     /// Maven-style ranges (`[1.0,2.0)`), simple comparison constraints
-    /// (`<2.0`, `<=2.0`, `>=1.0<2.0`, `>=1.0`, `>=1.0<=2.0`), and
-    /// tilde/caret/wildcard constraints (`~1.20.1`, `^1.2`, `1.20.x`) are
-    /// understood. Plain versions keep exact bounds; constraint syntax that
-    /// cannot be parsed keeps [`VersionRange::raw`] and exposes no structured
-    /// bounds. Alternatives (`1.0 | 2.0`) and hyphen ranges (`1.0 - 2.0`)
-    /// remain raw-only because one range cannot represent them.
+    /// (`<2.0`, `<=2.0`, `>1.0`, `>=1.0<2.0`, `>=1.0`, `>=1.0<=2.0`), exact
+    /// constraints (`=1.0`), and tilde/caret/wildcard constraints (`~1.20.1`,
+    /// `^1.2`, `1.20.x`) are understood. Plain versions keep exact bounds;
+    /// constraint syntax that cannot be parsed keeps [`VersionRange::raw`] and
+    /// exposes no structured bounds. Alternatives (`1.0 | 2.0`), unions
+    /// (`[1.0,2.0],[3.0,4.0]`), and hyphen ranges (`1.0 - 2.0`) remain raw-only
+    /// because one range cannot represent them.
     #[must_use]
     pub fn parse(raw: Option<String>) -> Self {
         let owned = raw.as_ref().filter(|s| !s.is_empty() && *s != "*").cloned();
@@ -92,28 +114,64 @@ impl VersionRange {
         }
     }
 
+    /// Parses a Quilt version specifier into structured bounds.
+    ///
+    /// Quilt treats a bare version as a caret range (`1.0.0` means
+    /// `>=1.0.0 <2.0.0`) and `=1.0.0` as an exact version. Other syntax uses
+    /// the same parser as [`VersionRange::parse`].
+    #[must_use]
+    pub fn parse_quilt(raw: Option<String>) -> Self {
+        let Some(trimmed) = raw.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return Self::parse(raw);
+        };
+
+        if trimmed == "*" || looks_like_constraint(trimmed) {
+            return Self::parse(raw);
+        }
+
+        if trimmed.contains(" - ") || trimmed.contains('|') {
+            return Self::without_bounds(raw);
+        }
+
+        let mut parsed = Self::parse(Some(format!("^{trimmed}")));
+        parsed.raw = raw;
+        parsed
+    }
+
     fn parse_maven(s: &str, raw: Option<String>) -> Self {
-        let min_inclusive = s.starts_with('[');
-        let max_inclusive = s.ends_with(']');
+        let Some((min_inclusive, inner, max_inclusive)) = maven_parts(s) else {
+            return Self::without_bounds(raw);
+        };
 
-        let inner = s
-            .trim_start_matches('[')
-            .trim_start_matches('(')
-            .trim_end_matches(']')
-            .trim_end_matches(')');
+        if let Some((left, right)) = inner.split_once(',') {
+            if right.contains(',') {
+                return Self::without_bounds(raw);
+            }
 
-        if let Some((l, r)) = inner.split_once(',') {
+            let min = clean_bound(left);
+            let max = clean_bound(right);
+
+            let min_malformed = min.is_none() && !left.trim().is_empty();
+            let max_malformed = max.is_none() && !right.trim().is_empty();
+            if min_malformed || max_malformed || (min.is_none() && max.is_none()) {
+                return Self::without_bounds(raw);
+            }
+
             Self {
-                min: Some(l.trim()).filter(|s| !s.is_empty()).map(String::from),
-                max: Some(r.trim()).filter(|s| !s.is_empty()).map(String::from),
+                min,
+                max,
                 min_inclusive,
                 max_inclusive,
                 raw,
             }
         } else {
+            let Some(bound) = clean_bound(inner) else {
+                return Self::without_bounds(raw);
+            };
+
             Self {
-                min: Some(inner.to_owned()),
-                max: Some(inner.to_owned()),
+                min: Some(bound.clone()),
+                max: Some(bound),
                 min_inclusive: true,
                 max_inclusive: true,
                 raw,
@@ -126,6 +184,23 @@ impl VersionRange {
 
         if trimmed.contains('|') || trimmed.contains(" - ") {
             return Self::without_bounds(raw);
+        }
+
+        if trimmed.contains(['[', ']', '(', ')']) {
+            return Self::without_bounds(raw);
+        }
+
+        if let Some(exact) = trimmed.strip_prefix('=') {
+            return match clean_bound(exact) {
+                Some(bound) => Self {
+                    min: Some(bound.clone()),
+                    max: Some(bound),
+                    min_inclusive: true,
+                    max_inclusive: true,
+                    raw,
+                },
+                None => Self::without_bounds(raw),
+            };
         }
 
         if let Some(max) = trimmed.strip_prefix("<=") {
@@ -160,6 +235,19 @@ impl VersionRange {
                     min: Some(min),
                     max: None,
                     min_inclusive: true,
+                    max_inclusive: false,
+                    raw,
+                },
+                None => Self::without_bounds(raw),
+            };
+        }
+
+        if let Some(min) = trimmed.strip_prefix('>') {
+            return match clean_bound(min) {
+                Some(min) => Self {
+                    min: Some(min),
+                    max: None,
+                    min_inclusive: false,
                     max_inclusive: false,
                     raw,
                 },
@@ -214,12 +302,42 @@ impl VersionRange {
     }
 }
 
+/// Splits a Maven range into its inclusive flags, inner text, and bounds.
+///
+/// Returns `None` for malformed shapes, including missing delimiters, unions,
+/// empty ranges, and the exclusive exact form `(1.0)`.
+fn maven_parts(s: &str) -> Option<(bool, &str, bool)> {
+    let min_inclusive = s.starts_with('[');
+    let max_inclusive = s.ends_with(']');
+
+    if !(s.starts_with('[') || s.starts_with('(')) || !(s.ends_with(']') || s.ends_with(')')) {
+        return None;
+    }
+
+    let inner = s.get(1..s.len().checked_sub(1)?)?;
+    if inner.contains(['[', ']', '(', ')', '|']) {
+        return None;
+    }
+
+    let has_comma = inner.contains(',');
+    let both_inclusive = min_inclusive && max_inclusive;
+
+    if !has_comma && !both_inclusive {
+        return None;
+    }
+
+    Some((min_inclusive, inner, max_inclusive))
+}
+
 /// A bound is usable only when it is a single version token, not another
-/// comparison or an alternative.
+/// comparison, an alternative, or a value containing whitespace.
 fn clean_bound(bound: &str) -> Option<String> {
     let bound = bound.trim();
 
-    if bound.is_empty() || bound.contains(['<', '>', '|', ',', '=']) {
+    if bound.is_empty()
+        || bound.chars().any(char::is_whitespace)
+        || bound.contains(['<', '>', '|', ',', '=', '[', ']', '(', ')'])
+    {
         return None;
     }
 
@@ -355,6 +473,12 @@ pub struct DepEntry {
     pub name: String,
     /// Semantic kind of the dependency.
     pub kind: DepKind,
+    /// Declared load order relative to this dependency, if any.
+    ///
+    /// `Before` means this mod must load before the dependency; `After` means
+    /// it must load after it. The field is independent of [`DepEntry::kind`],
+    /// so a required dependency can also declare an order.
+    pub load_order: Option<LoadOrder>,
     /// Version constraint declared by the metadata.
     pub version_range: VersionRange,
 }
@@ -366,8 +490,16 @@ impl DepEntry {
         Self {
             name: name.into(),
             kind,
+            load_order: None,
             version_range,
         }
+    }
+
+    /// Sets the declared load order relative to the dependency.
+    #[must_use]
+    pub fn with_load_order(mut self, load_order: LoadOrder) -> Self {
+        self.load_order = Some(load_order);
+        self
     }
 }
 
@@ -401,6 +533,9 @@ impl fmt::Display for DepEntry {
         {
             write!(f, " ({})", self.version_range)?;
         }
+        if let Some(order) = self.load_order {
+            write!(f, " [loads {}]", order.label())?;
+        }
         Ok(())
     }
 }
@@ -418,7 +553,7 @@ impl fmt::Display for DepReport {
         }
         let mut has_required = false;
         let mut has_optional = false;
-        let mut has_loadbefore = false;
+        let mut has_order_only = false;
         for dep in &self.dependencies {
             match dep.kind {
                 DepKind::Required => {
@@ -427,8 +562,8 @@ impl fmt::Display for DepReport {
                 DepKind::Optional | DepKind::Recommended | DepKind::Suggested => {
                     has_optional = true;
                 }
-                DepKind::LoadBefore => {
-                    has_loadbefore = true;
+                DepKind::LoadOrder => {
+                    has_order_only = true;
                 }
                 _ => {}
             }
@@ -439,8 +574,8 @@ impl fmt::Display for DepReport {
         if has_optional {
             writeln!(f, "- optional/recommended/suggested")?;
         }
-        if has_loadbefore {
-            writeln!(f, "< load before")?;
+        if has_order_only {
+            writeln!(f, "< load-order only")?;
         }
         if !self.jar_in_jar.is_empty() {
             writeln!(f, "/ jar-in-jar")?;
@@ -473,14 +608,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dep_kind_priority() {
-        assert_eq!(DepKind::Required.priority(), 5);
-        assert_eq!(DepKind::LoadBefore.priority(), 4);
-        assert_eq!(DepKind::Optional.priority(), 3);
-        assert_eq!(DepKind::Recommended.priority(), 2);
-        assert_eq!(DepKind::Suggested.priority(), 1);
-        assert_eq!(DepKind::Incompatible.priority(), 0);
-        assert_eq!(DepKind::Discouraged.priority(), 0);
+    fn dep_kind_predicates() {
+        assert!(DepKind::Required.is_required());
+        assert!(DepKind::Required.is_positive());
+        assert!(DepKind::Optional.is_positive());
+        assert!(DepKind::Recommended.is_positive());
+        assert!(DepKind::Suggested.is_positive());
+        assert!(!DepKind::Incompatible.is_positive());
+        assert!(!DepKind::Discouraged.is_positive());
+        assert!(!DepKind::LoadOrder.is_positive());
     }
 
     #[test]
@@ -489,9 +625,15 @@ mod tests {
         assert_eq!(DepKind::Optional.marker(), "-");
         assert_eq!(DepKind::Recommended.marker(), "-");
         assert_eq!(DepKind::Suggested.marker(), "-");
-        assert_eq!(DepKind::LoadBefore.marker(), "<");
+        assert_eq!(DepKind::LoadOrder.marker(), "<");
         assert_eq!(DepKind::Incompatible.marker(), "!");
         assert_eq!(DepKind::Discouraged.marker(), "!");
+    }
+
+    #[test]
+    fn load_order_labels() {
+        assert_eq!(LoadOrder::Before.label(), "before");
+        assert_eq!(LoadOrder::After.label(), "after");
     }
 
     #[test]
@@ -562,6 +704,78 @@ mod tests {
         assert_eq!(v.max, Some("1.0".to_owned()));
         assert!(v.min_inclusive);
         assert!(v.max_inclusive);
+    }
+
+    #[test]
+    fn version_range_malformed_maven_keeps_only_raw() {
+        for raw in [
+            "[1.0",
+            "1.0]",
+            "[1.0,2.0,3.0]",
+            "(,1.0],[1.2,)",
+            "(1.0)",
+            "[,]",
+            "[ , ]",
+            "[1.0,2 .0]",
+            "[1.0,2.0] | [3.0,4.0]",
+        ] {
+            let v = VersionRange::parse(Some(raw.to_owned()));
+            assert_eq!(v.min, None, "min of {raw}");
+            assert_eq!(v.max, None, "max of {raw}");
+            assert_eq!(v.raw, Some(raw.to_owned()));
+        }
+    }
+
+    #[test]
+    fn version_range_exact_constraint() {
+        let v = VersionRange::parse(Some("=1.2.3".to_owned()));
+        assert_eq!(v.min, Some("1.2.3".to_owned()));
+        assert_eq!(v.max, Some("1.2.3".to_owned()));
+        assert!(v.min_inclusive);
+        assert!(v.max_inclusive);
+    }
+
+    #[test]
+    fn version_range_exclusive_lower_bound() {
+        let v = VersionRange::parse(Some(">1.2.3".to_owned()));
+        assert_eq!(v.min, Some("1.2.3".to_owned()));
+        assert_eq!(v.max, None);
+        assert!(!v.min_inclusive);
+    }
+
+    #[test]
+    fn quilt_bare_version_is_a_caret_range() {
+        let v = VersionRange::parse_quilt(Some("1.2.3".to_owned()));
+        assert_eq!(v.min, Some("1.2.3".to_owned()));
+        assert_eq!(v.max, Some("2.0.0".to_owned()));
+        assert_eq!(v.raw, Some("1.2.3".to_owned()));
+    }
+
+    #[test]
+    fn quilt_explicit_exact_version() {
+        let v = VersionRange::parse_quilt(Some("=1.2.3".to_owned()));
+        assert_eq!(v.min, Some("1.2.3".to_owned()));
+        assert_eq!(v.max, Some("1.2.3".to_owned()));
+        assert!(v.max_inclusive);
+    }
+
+    #[test]
+    fn quilt_constraints_keep_their_bounds() {
+        let tilde = VersionRange::parse_quilt(Some("~1.2.3".to_owned()));
+        assert_eq!(tilde.min, Some("1.2.3".to_owned()));
+        assert_eq!(tilde.max, Some("1.3.0".to_owned()));
+
+        let wildcard = VersionRange::parse_quilt(Some("1.2.x".to_owned()));
+        assert_eq!(wildcard.min, Some("1.2.0".to_owned()));
+        assert_eq!(wildcard.max, Some("1.3.0".to_owned()));
+    }
+
+    #[test]
+    fn quilt_hyphen_range_stays_raw() {
+        let v = VersionRange::parse_quilt(Some("1.0.0 - 2.0.0".to_owned()));
+        assert_eq!(v.min, None);
+        assert_eq!(v.max, None);
+        assert_eq!(v.raw, Some("1.0.0 - 2.0.0".to_owned()));
     }
 
     #[test]
@@ -799,7 +1013,7 @@ mod tests {
         let s = r.to_string();
         assert!(s.contains("* required"));
         assert!(!s.contains("optional"));
-        assert!(!s.contains("load before"));
+        assert!(!s.contains("load-order only"));
         assert!(!s.contains("jar-in-jar"));
         assert!(s.contains("Dependencies:"));
     }
@@ -816,7 +1030,7 @@ mod tests {
         let s = r.to_string();
         assert!(s.contains("* required"));
         assert!(s.contains("- optional/recommended/suggested"));
-        assert!(!s.contains("load before"));
+        assert!(!s.contains("load-order only"));
     }
 
     #[test]
@@ -824,27 +1038,39 @@ mod tests {
         let r = DepReport {
             dependencies: vec![
                 DepEntry::new("a", DepKind::Optional, VersionRange::parse(None)),
-                DepEntry::new("b", DepKind::LoadBefore, VersionRange::parse(None)),
+                DepEntry::new("b", DepKind::LoadOrder, VersionRange::parse(None)),
             ],
             jar_in_jar: vec![],
         };
         let s = r.to_string();
         assert!(!s.contains("* required"));
         assert!(s.contains("- optional/recommended/suggested"));
-        assert!(s.contains("< load before"));
+        assert!(s.contains("< load-order only"));
     }
 
     #[test]
-    fn dep_report_with_loadbefore() {
+    fn dep_report_with_load_order_only_entry() {
         let r = DepReport {
             dependencies: vec![
                 DepEntry::new("a", DepKind::Required, VersionRange::parse(None)),
-                DepEntry::new("b", DepKind::LoadBefore, VersionRange::parse(None)),
+                DepEntry::new("b", DepKind::LoadOrder, VersionRange::parse(None)),
             ],
             jar_in_jar: vec![],
         };
         let s = r.to_string();
-        assert!(s.contains("< load before"));
+        assert!(s.contains("< load-order only"));
+    }
+
+    #[test]
+    fn dep_entry_display_with_load_order() {
+        let e = DepEntry::new(
+            "foo",
+            DepKind::Required,
+            VersionRange::parse(Some(">=1.0".to_owned())),
+        )
+        .with_load_order(LoadOrder::Before);
+
+        assert!(e.to_string().contains("[loads before]"));
     }
 
     #[test]

@@ -36,6 +36,9 @@ pub struct VelocityPluginMetadata {
     /// Declared dependencies.
     #[serde(default)]
     pub dependencies: Vec<VelocityDependency>,
+    /// Plugin IDs this plugin provides as aliases.
+    #[serde(default)]
+    pub provides: Vec<String>,
 }
 
 /// A dependency declared by a Velocity plugin.
@@ -111,7 +114,8 @@ mod tests {
             "dependencies": [
                 {"id": "luckperms", "optional": true},
                 {"id": "required_dep"}
-            ]
+            ],
+            "provides": ["alias_plugin"]
         }"#;
         let meta = parse(json).unwrap();
         assert_eq!(meta.name.as_deref(), Some("PlasmoVoice"));
@@ -120,6 +124,7 @@ mod tests {
         assert_eq!(meta.dependencies.len(), 2);
         assert!(meta.dependencies[0].optional);
         assert!(!meta.dependencies[1].optional);
+        assert_eq!(meta.provides, ["alias_plugin"]);
     }
 
     #[test]

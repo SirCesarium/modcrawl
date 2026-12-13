@@ -230,8 +230,9 @@ JSON shapes match the CLI's `--json` output.
 | `ModMetadata`       | Parsed metadata for one loader.              | A flat object with a `"type"` key.                                       |
 | `ModEntry`          | One mod or plugin identity.                  | `id`, `version`, `name`, `authors`, `provides`.                          |
 | `DepKind`           | Dependency semantics.                        | The Rust variant name, such as `"Required"`.                             |
+| `LoadOrder`         | This mod's order relative to a dependency.   | `"Before"` or `"After"`.                                                 |
 | `VersionRange`      | Structured version bounds.                   | `min`, `max`, `min_inclusive`, `max_inclusive`, `raw`.                   |
-| `DepEntry`          | One declared dependency.                     | `name`, `kind`, `version_range`.                                         |
+| `DepEntry`          | One declared dependency.                     | `name`, `kind`, `load_order`, `version_range`.                           |
 | `JarInJar`          | One embedded JAR.                            | `path`.                                                                  |
 | `DepReport`         | Dependencies and embedded JARs.              | `dependencies`, `jar_in_jar`.                                            |
 | `ClassEntry`        | One `.class` entry.                          | `name`, `java_version`, `access_flags`.                                  |
@@ -268,8 +269,8 @@ at the top level. Legacy Forge is the exception and wraps its entries under
 `mods`.
 
 `ModType` has `id()` for the stable JSON id and `label()` for the human name.
-`priority` on `DepKind` gives the precedence used when duplicate dependencies
-are merged.
+`DepKind` has `is_required()` and `is_positive()` predicates, and
+`LoadOrder::label()` returns the lowercase form used in text output.
 
 ## Errors
 

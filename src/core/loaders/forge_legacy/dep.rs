@@ -17,11 +17,11 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
 
     for entry in entries {
         for dep_name in entry.dependencies {
-            deps.push(DepEntry {
-                name: dep_name,
-                kind: DepKind::Required,
-                version_range: VersionRange::parse(None),
-            });
+            deps.push(DepEntry::new(
+                dep_name,
+                DepKind::Required,
+                VersionRange::parse(None),
+            ));
         }
     }
 

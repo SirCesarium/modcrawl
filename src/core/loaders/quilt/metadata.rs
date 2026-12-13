@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::slice::from_ref;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, from_str};
@@ -58,15 +59,78 @@ pub struct QuiltLoader {
     /// Human-readable metadata.
     #[serde(default)]
     pub metadata: QuiltMetadataInfo,
+    /// Alternative identifiers this mod provides.
+    #[serde(default)]
+    pub provides: Vec<QuiltProvides>,
     /// Declared dependencies.
     #[serde(default)]
-    pub depends: Vec<QuiltDep>,
+    pub depends: Vec<QuiltDepEntry>,
+    /// Declared incompatibilities.
+    #[serde(default)]
+    pub breaks: Vec<QuiltDepEntry>,
     /// Declared environment (`*`, `client`, or `server`).
     #[serde(default)]
     pub environment: Option<String>,
     /// Entrypoint declarations.
     #[serde(default)]
     pub entrypoints: Option<Value>,
+}
+
+/// An identifier a Quilt mod provides, either bare or with a version.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[non_exhaustive]
+pub enum QuiltProvides {
+    /// A bare identifier.
+    Bare(String),
+    /// An identifier with an optional provided version.
+    Detailed {
+        /// Provided identifier.
+        id: String,
+        /// Version the mod provides, when it differs from its own.
+        version: Option<String>,
+    },
+}
+
+impl QuiltProvides {
+    /// Returns the provided identifier.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Bare(id) | Self::Detailed { id, .. } => id,
+        }
+    }
+}
+
+/// One entry of a Quilt dependency list.
+///
+/// The specification allows a single dependency object or an array of them.
+/// Arrays mean "any of" for `depends` and `unless`, and "all of" for `breaks`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[non_exhaustive]
+pub enum QuiltDepEntry {
+    /// A single dependency.
+    One(QuiltDep),
+    /// Several dependency objects forming a group.
+    Many(Vec<QuiltDep>),
+}
+
+impl QuiltDepEntry {
+    /// Returns every dependency object in this entry.
+    #[must_use]
+    pub fn dependencies(&self) -> &[QuiltDep] {
+        match self {
+            Self::One(dep) => from_ref(dep),
+            Self::Many(deps) => deps,
+        }
+    }
+
+    /// Whether this entry groups several alternatives.
+    #[must_use]
+    pub fn is_group(&self) -> bool {
+        matches!(self, Self::Many(_))
+    }
 }
 
 /// Human-readable metadata nested under `quilt_loader.metadata`.
@@ -119,6 +183,9 @@ pub enum QuiltDep {
         /// Whether the dependency is optional.
         #[serde(default)]
         optional: bool,
+        /// A dependency whose presence makes this one unnecessary.
+        #[serde(default)]
+        unless: Option<Box<QuiltDepEntry>>,
     },
 }
 
@@ -148,10 +215,19 @@ impl QuiltDep {
             Self::Detailed { optional, .. } => *optional,
         }
     }
+
+    /// Returns the condition that makes this dependency unnecessary.
+    #[must_use]
+    pub fn unless(&self) -> Option<&QuiltDepEntry> {
+        match self {
+            Self::Bare(_) => None,
+            Self::Detailed { unless, .. } => unless.as_deref(),
+        }
+    }
 }
 
-/// Version constraints for a Quilt dependency: a single string, a list of
-/// strings, or the object form with `any` or `all`.
+/// Version constraints for a Quilt dependency: a single string, a list, or the
+/// object form with `any` or `all`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 #[non_exhaustive]
@@ -160,16 +236,38 @@ pub enum QuiltVersions {
     One(String),
     /// A list of acceptable version constraints. Deprecated in the Quilt
     /// specification and equivalent to `any`.
-    Many(Vec<String>),
+    Many(Vec<QuiltVersionSpec>),
     /// The object form where any listed constraint is acceptable.
     Any {
         /// Alternative constraints, at least one of which must hold.
-        any: Vec<String>,
+        any: Vec<QuiltVersionSpec>,
     },
     /// The object form with an `all` list of constraints.
     All {
         /// Every constraint that must hold.
-        all: Vec<String>,
+        all: Vec<QuiltVersionSpec>,
+    },
+}
+
+/// One element of a Quilt version constraint list.
+///
+/// The specification allows a constraint string or a nested `any`/`all`
+/// object at every level.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[non_exhaustive]
+pub enum QuiltVersionSpec {
+    /// A single version constraint string.
+    Constraint(String),
+    /// Another `any` group.
+    Any {
+        /// Alternative constraints, at least one of which must hold.
+        any: Vec<QuiltVersionSpec>,
+    },
+    /// Another `all` group.
+    All {
+        /// Every constraint that must hold.
+        all: Vec<QuiltVersionSpec>,
     },
 }
 
@@ -183,8 +281,26 @@ impl QuiltVersions {
     pub fn join(&self) -> String {
         match self {
             Self::One(s) => s.clone(),
-            Self::Many(v) | Self::Any { any: v } => v.join(" | "),
-            Self::All { all } => all.join(" "),
+            Self::Many(v) | Self::Any { any: v } => join_specs(v, " | "),
+            Self::All { all } => join_specs(all, " "),
+        }
+    }
+}
+
+fn join_specs(specs: &[QuiltVersionSpec], separator: &str) -> String {
+    specs
+        .iter()
+        .map(QuiltVersionSpec::join)
+        .collect::<Vec<_>>()
+        .join(separator)
+}
+
+impl QuiltVersionSpec {
+    fn join(&self) -> String {
+        match self {
+            Self::Constraint(s) => s.clone(),
+            Self::Any { any } => join_specs(any, " | "),
+            Self::All { all } => join_specs(all, " "),
         }
     }
 }
@@ -209,6 +325,13 @@ impl StringOrList {
             Self::One(s) => s.clone(),
             Self::Many(v) => v.join(" | "),
         }
+    }
+}
+
+fn quilt_dep_string(dep: &QuiltDep) -> String {
+    match dep.versions() {
+        Some(versions) => format!("{} ({})", dep.id(), versions.join()),
+        None => dep.id().to_owned(),
     }
 }
 
@@ -252,16 +375,27 @@ impl fmt::Display for QuiltModMetadata {
                 writeln!(f, "Homepage: {h}")?;
             }
         }
+        if !loader.provides.is_empty() {
+            let provides: Vec<&str> = loader.provides.iter().map(QuiltProvides::id).collect();
+            writeln!(f, "Provides: {}", provides.join(", "))?;
+        }
         if !loader.depends.is_empty() {
             let deps: Vec<String> = loader
                 .depends
                 .iter()
-                .map(|d| match d.versions() {
-                    Some(v) => format!("{} ({})", d.id(), v.join()),
-                    None => d.id().to_owned(),
-                })
+                .flat_map(QuiltDepEntry::dependencies)
+                .map(quilt_dep_string)
                 .collect();
             writeln!(f, "Depends:  {}", deps.join(", "))?;
+        }
+        if !loader.breaks.is_empty() {
+            let breaks: Vec<String> = loader
+                .breaks
+                .iter()
+                .flat_map(QuiltDepEntry::dependencies)
+                .map(quilt_dep_string)
+                .collect();
+            writeln!(f, "Breaks:   {}", breaks.join(", "))?;
         }
         Ok(())
     }
@@ -271,6 +405,10 @@ impl fmt::Display for QuiltModMetadata {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    fn dep(entry: &QuiltDepEntry) -> &QuiltDep {
+        &entry.dependencies()[0]
+    }
 
     #[test]
     fn minimal() {
@@ -320,12 +458,12 @@ mod tests {
         assert_eq!(license.join(), "MIT | Apache-2.0");
         assert_eq!(loader.depends.len(), 4);
         assert_eq!(
-            loader.depends[1].versions().unwrap().join(),
+            dep(&loader.depends[1]).versions().unwrap().join(),
             ">=1.20 | <1.21"
         );
-        assert_eq!(loader.depends[2].versions().unwrap().join(), ">=17");
-        assert_eq!(loader.depends[3].id(), "bare_dep");
-        assert!(loader.depends[3].versions().is_none());
+        assert_eq!(dep(&loader.depends[2]).versions().unwrap().join(), ">=17");
+        assert_eq!(dep(&loader.depends[3]).id(), "bare_dep");
+        assert!(dep(&loader.depends[3]).versions().is_none());
     }
 
     #[test]
@@ -342,8 +480,47 @@ mod tests {
             }
         }"#;
         let meta = parse(json).unwrap();
-        assert!(meta.quilt_loader.depends[0].optional());
-        assert!(!meta.quilt_loader.depends[1].optional());
+        assert!(dep(&meta.quilt_loader.depends[0]).optional());
+        assert!(!dep(&meta.quilt_loader.depends[1]).optional());
+    }
+
+    #[test]
+    fn provides_accepts_bare_and_object_forms() {
+        let json = r#"{
+            "schema_version": 1,
+            "quilt_loader": {
+                "id": "example_mod",
+                "version": "1.0.0",
+                "provides": [
+                    "bare_alias",
+                    {"id": "versioned_alias", "version": "2.0.0"}
+                ]
+            }
+        }"#;
+        let meta = parse(json).unwrap();
+        let provides = &meta.quilt_loader.provides;
+        assert_eq!(provides[0].id(), "bare_alias");
+        assert_eq!(provides[1].id(), "versioned_alias");
+    }
+
+    #[test]
+    fn dependency_arrays_and_unless_parse() {
+        let json = r#"{
+            "schema_version": 1,
+            "quilt_loader": {
+                "id": "example_mod",
+                "version": "1.0.0",
+                "depends": [
+                    ["first_alias", "second_alias"],
+                    {"id": "conditional", "unless": "other_mod"}
+                ]
+            }
+        }"#;
+        let meta = parse(json).unwrap();
+        let depends = &meta.quilt_loader.depends;
+        assert_eq!(depends[0].dependencies().len(), 2);
+        assert!(depends[0].is_group());
+        assert_eq!(dep(&depends[1]).unless().unwrap().dependencies().len(), 1);
     }
 
     #[test]

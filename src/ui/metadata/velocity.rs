@@ -24,6 +24,7 @@ pub(super) fn velocity(m: &VelocityPluginMetadata) -> Vec<Block> {
         m.description.clone().unwrap_or_default(),
     );
     push_field(&mut fields, "Authors", join_authors(&m.authors));
+    push_field(&mut fields, "Provides", m.provides.join(", "));
 
     let depends = m
         .dependencies
@@ -36,6 +37,7 @@ pub(super) fn velocity(m: &VelocityPluginMetadata) -> Vec<Block> {
             } else {
                 DepKind::Required
             }),
+            load_order: None,
             side: None,
         })
         .collect();

@@ -6,7 +6,7 @@ use anstyle::Style;
 use super::lines::no_results;
 use super::style::{PURPLE, RED, bold, dim, kind_color, kind_label, kind_style, paint};
 use super::table::{cell, print_plain_table, styled_cell};
-use crate::core::dep::types::{DepKind, DepReport};
+use crate::core::dep::types::{DepKind, DepReport, LoadOrder};
 
 /// Display order for the dependency kinds in the summary line.
 const KIND_ORDER: [DepKind; 7] = [
@@ -14,7 +14,7 @@ const KIND_ORDER: [DepKind; 7] = [
     DepKind::Optional,
     DepKind::Recommended,
     DepKind::Suggested,
-    DepKind::LoadBefore,
+    DepKind::LoadOrder,
     DepKind::Incompatible,
     DepKind::Discouraged,
 ];
@@ -64,6 +64,11 @@ fn print_summary(report: &DepReport) {
 
 /// The `KIND / MOD / VERSION` table, kind first so the column is greppable.
 fn render_dependencies(report: &DepReport) {
+    let show_load_order = report
+        .dependencies
+        .iter()
+        .any(|dep| dep.load_order.is_some());
+
     let rows: Vec<_> = report
         .dependencies
         .iter()
@@ -76,15 +81,27 @@ fn render_dependencies(report: &DepReport) {
                 dim()
             };
 
-            vec![
+            let mut row = vec![
                 styled_cell(kind_style(dep.kind), kind_label(dep.kind)),
                 cell(&dep.name),
                 styled_cell(version_style, &version),
-            ]
+            ];
+
+            if show_load_order {
+                row.push(cell(dep.load_order.map_or("", LoadOrder::label)));
+            }
+
+            row
         })
         .collect();
 
-    print_plain_table(&["KIND", "MOD", "VERSION"], &rows);
+    let headers = if show_load_order {
+        &["KIND", "MOD", "VERSION", "LOAD"][..]
+    } else {
+        &["KIND", "MOD", "VERSION"][..]
+    };
+
+    print_plain_table(headers, &rows);
 }
 
 /// The `EMBEDDED JAR` table for jar-in-jar payloads.

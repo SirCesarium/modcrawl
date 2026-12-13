@@ -24,7 +24,7 @@ pub(crate) const RED: Color = Color::Ansi(AnsiColor::Red);
 pub(crate) const ROSE: Color = Color::Ansi(AnsiColor::Magenta);
 /// Server side and successful states.
 pub(crate) const GREEN: Color = Color::Ansi(AnsiColor::Green);
-/// Client side and load-before dependencies.
+/// Client side and load-order dependencies.
 pub(crate) const CYAN: Color = Color::Ansi(AnsiColor::Cyan);
 
 /// Foreground color for a loader or plugin type.
@@ -73,7 +73,7 @@ pub(crate) fn kind_color(kind: DepKind) -> Color {
     match kind {
         DepKind::Required => MUTED,
         DepKind::Optional | DepKind::Recommended | DepKind::Suggested => AMBER,
-        DepKind::LoadBefore => CYAN,
+        DepKind::LoadOrder => CYAN,
         DepKind::Incompatible | DepKind::Discouraged => RED,
     }
 }
@@ -90,7 +90,7 @@ pub(crate) fn kind_label(kind: DepKind) -> &'static str {
         DepKind::Optional => "optional",
         DepKind::Recommended => "recommended",
         DepKind::Suggested => "suggested",
-        DepKind::LoadBefore => "load-before",
+        DepKind::LoadOrder => "load-order",
         DepKind::Incompatible => "incompatible",
         DepKind::Discouraged => "discouraged",
     }

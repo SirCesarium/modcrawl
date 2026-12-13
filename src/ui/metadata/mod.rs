@@ -7,7 +7,7 @@ use super::style::{
     PURPLE, bold, dim, fg, kind_label, kind_style, link, loader_style, muted, paint, side_style,
 };
 use super::text;
-use crate::core::dep::types::DepKind;
+use crate::core::dep::types::{DepKind, LoadOrder};
 use crate::core::detect_mod_type::{ForgeModFormat, ModType};
 use crate::core::metadata::ModMetadata;
 use crate::core::side::Side;
@@ -21,12 +21,13 @@ mod velocity;
 /// A single labeled field row.
 struct Field(&'static str, String);
 
-/// One row of the depends table. `kind` and `side` are optional; only
-/// `mods.toml` records a side.
+/// One row of the depends table. `kind`, `load_order`, and `side` are optional;
+/// only `mods.toml` records a side.
 struct DepRow {
     name: String,
     version: String,
     kind: Option<DepKind>,
+    load_order: Option<LoadOrder>,
     side: Option<String>,
 }
 
@@ -304,6 +305,7 @@ fn print_depends(depends: &[DepRow]) {
         .map(|dep| text::width(&dep.version))
         .max()
         .unwrap_or(0);
+    let show_order = depends.iter().any(|dep| dep.load_order.is_some());
     let show_side = depends.iter().any(|dep| dep.side.is_some());
 
     for dep in depends {
@@ -321,13 +323,24 @@ fn print_depends(depends: &[DepRow]) {
 
         line.push_str(&paint(fg(), &text::pad(&dep.name, name_width)));
         line.push_str("  ");
-        line.push_str(&paint(dim(), &dep.version));
+
+        if show_order || show_side {
+            line.push_str(&paint(dim(), &text::pad(&dep.version, version_width)));
+        } else {
+            line.push_str(&paint(dim(), &dep.version));
+        }
+
+        if show_order {
+            let order = dep.load_order.map_or("", LoadOrder::label);
+
+            line.push_str("  ");
+            line.push_str(&paint(dim(), &text::pad(order, 6)));
+        }
 
         if show_side {
             let side = dep.side.as_deref().unwrap_or("both");
-            let pad = version_width.saturating_sub(text::width(&dep.version)) + 2;
 
-            line.push_str(&" ".repeat(pad));
+            line.push_str("  ");
             line.push_str(&paint(dim(), side));
         }
 

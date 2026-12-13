@@ -22,8 +22,7 @@ pub(crate) mod ui;
 pub mod wasm;
 
 pub use core::REGISTRY;
-pub use core::dep::types::DepKind;
-pub use core::dep::types::VersionRange;
+pub use core::dep::types::{DepKind, LoadOrder, VersionRange};
 pub use core::dep::{DepEntry, DepReport, JarInJar, analyze, analyze_reader};
 pub use core::detect_mod_type::{ForgeModFormat, ModType, PluginType};
 pub use core::graph::{

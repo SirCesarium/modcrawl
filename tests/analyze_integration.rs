@@ -5,7 +5,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::fs::File;
 
-use modcrawl::{DepKind, analyze, analyze_reader};
+use modcrawl::{DepKind, LoadOrder, analyze, analyze_reader};
 
 #[test]
 fn test_analyze_fabric_dependencies() {
@@ -102,7 +102,14 @@ ordering="BEFORE"
         .collect();
 
     assert_eq!(dep_map.get("soft_mod"), Some(&DepKind::Optional));
-    assert_eq!(dep_map.get("order_mod"), Some(&DepKind::LoadBefore));
+
+    let ordered = report
+        .dependencies
+        .iter()
+        .find(|dep| dep.name == "order_mod")
+        .expect("missing ordered dependency");
+    assert_eq!(ordered.kind, DepKind::Required);
+    assert_eq!(ordered.load_order, Some(LoadOrder::Before));
 }
 
 #[test]
@@ -176,7 +183,14 @@ ordering="BEFORE"
         .collect();
 
     assert_eq!(dep_map.get("soft_mod"), Some(&DepKind::Optional));
-    assert_eq!(dep_map.get("order_mod"), Some(&DepKind::LoadBefore));
+
+    let ordered = report
+        .dependencies
+        .iter()
+        .find(|dep| dep.name == "order_mod")
+        .expect("missing ordered dependency");
+    assert_eq!(ordered.kind, DepKind::Required);
+    assert_eq!(ordered.load_order, Some(LoadOrder::Before));
 }
 
 #[test]

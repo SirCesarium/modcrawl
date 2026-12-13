@@ -35,8 +35,12 @@ fn dep_report_shape() {
         .find(|dep| dep["name"] == "minecraft")
         .expect("the fixture declares a minecraft dependency");
 
-    assert_eq!(keys(minecraft), ["kind", "name", "version_range"]);
+    assert_eq!(
+        keys(minecraft),
+        ["kind", "load_order", "name", "version_range"]
+    );
     assert_eq!(minecraft["kind"], "Required");
+    assert_eq!(minecraft["load_order"], Value::Null);
     assert_eq!(
         keys(&minecraft["version_range"]),
         ["max", "max_inclusive", "min", "min_inclusive", "raw"]

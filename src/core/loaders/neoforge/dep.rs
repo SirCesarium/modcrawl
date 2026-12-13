@@ -1,7 +1,7 @@
 //! Dependency extraction from `neoforge.mods.toml`.
 
 use super::super::super::dep::types::{DepEntry, VersionRange};
-use super::super::forge::dep::forge_dep_kind;
+use super::super::forge::dep::{forge_dep_kind, forge_load_order};
 use super::super::forge::metadata::parse;
 use crate::error::Result;
 
@@ -16,16 +16,23 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
 
     for deps_vec in meta.dependencies.values() {
         for dep in deps_vec {
-            let kind = forge_dep_kind(
-                dep.dep_type.as_deref(),
-                dep.mandatory,
-                dep.ordering.as_deref(),
-            );
-            deps.push(DepEntry {
-                name: dep.mod_id.clone(),
+            let kind = forge_dep_kind(dep.dep_type.as_deref(), dep.mandatory);
+            let load_order = if kind.is_positive() {
+                forge_load_order(dep.ordering.as_deref())
+            } else {
+                None
+            };
+
+            let mut entry = DepEntry::new(
+                dep.mod_id.clone(),
                 kind,
-                version_range: VersionRange::parse(dep.version_range.clone()),
-            });
+                VersionRange::parse(dep.version_range.clone()),
+            );
+            if let Some(order) = load_order {
+                entry = entry.with_load_order(order);
+            }
+
+            deps.push(entry);
         }
     }
 
@@ -36,7 +43,7 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
 #[allow(clippy::unwrap_used, clippy::default_trait_access)]
 mod tests {
     use super::*;
-    use crate::core::dep::types::DepKind;
+    use crate::core::dep::types::{DepKind, LoadOrder};
 
     #[test]
     fn extract_required_and_optional() {
@@ -97,7 +104,8 @@ ordering = "BEFORE"
         let deps = extract(toml).unwrap();
         assert_eq!(deps.len(), 1);
         assert_eq!(deps[0].name, "other-mod");
-        assert_eq!(deps[0].kind, DepKind::LoadBefore);
+        assert_eq!(deps[0].kind, DepKind::Required);
+        assert_eq!(deps[0].load_order, Some(LoadOrder::Before));
     }
 
     #[test]

@@ -76,6 +76,9 @@ pub struct PaperPluginMetadata {
     /// Plugin dependencies.
     #[serde(default)]
     pub dependencies: Option<PaperDependencies>,
+    /// Plugin names this plugin provides as aliases.
+    #[serde(default)]
+    pub provides: Vec<String>,
 }
 
 impl fmt::Display for PaperPluginMetadata {
@@ -159,6 +162,7 @@ dependencies:
       required: true
     PlaceholderAPI:
       required: false
+provides: [AliasPlugin]
 "#;
         let meta = parse(yaml).unwrap();
         assert_eq!(meta.description.as_deref(), Some("A test plugin"));
@@ -169,6 +173,7 @@ dependencies:
         assert!(deps.bootstrap.contains_key("BootMod"));
         assert!(deps.server.contains_key("WorldEdit"));
         assert!(deps.server.contains_key("PlaceholderAPI"));
+        assert_eq!(meta.provides, vec!["AliasPlugin".to_string()]);
     }
 
     #[test]

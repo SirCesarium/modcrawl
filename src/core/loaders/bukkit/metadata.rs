@@ -54,6 +54,9 @@ pub struct BukkitPluginMetadata {
     /// Required dependencies.
     #[serde(default)]
     pub depend: Vec<String>,
+    /// Plugin names this plugin provides as aliases.
+    #[serde(default)]
+    pub provides: Vec<String>,
 }
 
 impl fmt::Display for BukkitPluginMetadata {
@@ -113,6 +116,7 @@ load: STARTUP
 depend: [Vault, WorldEdit]
 softdepend: [PlaceholderAPI]
 loadbefore: [OtherPlugin]
+provides: [AliasPlugin]
 prefix: Test
 "#;
         let meta = parse(yaml).unwrap();
@@ -124,6 +128,7 @@ prefix: Test
         );
         assert_eq!(meta.softdepend, vec!["PlaceholderAPI".to_string()]);
         assert_eq!(meta.loadbefore, vec!["OtherPlugin".to_string()]);
+        assert_eq!(meta.provides, vec!["AliasPlugin".to_string()]);
         assert_eq!(meta.folia_supported, Some(true));
     }
 

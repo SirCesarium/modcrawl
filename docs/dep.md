@@ -68,9 +68,14 @@ The dependency kinds are:
 | `optional`     | The dependency may be present.                |
 | `recommended`  | The dependency is recommended to the user.    |
 | `suggested`    | The dependency is suggested but not expected. |
-| `load-before`  | The dependency must load before this mod.     |
+| `load-order`   | The entry only declares order; presence is not required. |
 | `incompatible` | The dependency must not be present.           |
 | `discouraged`  | The dependency is discouraged but allowed.    |
+
+Load order is a separate axis from presence. When any entry declares it, the
+table gains a `LOAD` column with `before` or `after`: the value describes when
+*this* mod loads relative to the dependency. A required dependency can also
+declare an order, and it still counts as required.
 
 When `--include-jar-in-jar` is set, embedded archives get their own table:
 
@@ -85,14 +90,18 @@ A JAR with no declared dependencies and no listed embedded JARs prints
 
 ## How dependencies are merged
 
-A loader can declare the same dependency more than once. `dep` keeps one entry
-per name and lets the strongest kind win:
+A loader can declare the same dependency more than once. Presence declarations
+merge to the strongest kind, and ordering-only entries fold their order into
+that entry:
 
 ```text
-required > load-before > optional > recommended > suggested > incompatible/discouraged
+required > optional > recommended > suggested
 ```
 
-The version range comes from the entry that won.
+Positive and negative declarations are not merged into each other: a mod that
+declares the same id as both required and incompatible keeps both entries, so
+neither contradiction disappears. The version range comes from the presence
+entry that won.
 
 ## Bundled dependencies
 
@@ -121,6 +130,7 @@ modcrawl dep MyMod.jar --json
     {
       "name": "fabric-api",
       "kind": "Required",
+      "load_order": null,
       "version_range": {
         "min": null,
         "max": null,
@@ -132,6 +142,7 @@ modcrawl dep MyMod.jar --json
     {
       "name": "fabricloader",
       "kind": "Required",
+      "load_order": null,
       "version_range": {
         "min": "0.14.21",
         "max": null,
@@ -146,8 +157,8 @@ modcrawl dep MyMod.jar --json
 ```
 
 JSON capitalizes the kinds: `Required`, `Optional`, `Recommended`, `Suggested`,
-`LoadBefore`, `Incompatible`, and `Discouraged`. The text table uses the
-lowercase labels.
+`LoadOrder`, `Incompatible`, and `Discouraged`, and the load order as `Before`
+or `After`. The text table uses lowercase labels.
 
 `jar_in_jar` is empty unless `--include-jar-in-jar` was passed. Each entry has a
 `path`, such as `META-INF/jars/fabric-api-base-0.4.30.jar`.

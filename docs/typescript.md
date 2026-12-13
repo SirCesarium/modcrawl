@@ -106,9 +106,11 @@ export type DepKind =
   | "Optional"
   | "Recommended"
   | "Suggested"
-  | "LoadBefore"
+  | "LoadOrder"
   | "Incompatible"
   | "Discouraged";
+
+export type LoadOrder = "Before" | "After";
 
 export interface VersionRange {
   min: string | null;
@@ -121,6 +123,7 @@ export interface VersionRange {
 export interface DepEntry {
   name: string;
   kind: DepKind;
+  load_order: LoadOrder | null;
   version_range: VersionRange;
 }
 

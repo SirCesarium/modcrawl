@@ -1,10 +1,10 @@
 //! Bukkit, `BungeeCord`, and Paper plugin metadata rendered from YAML.
 
-use crate::core::dep::types::DepKind;
+use crate::core::dep::types::{DepKind, LoadOrder};
 use crate::core::detect_mod_type::{ModType, PluginType};
 use crate::core::loaders::bukkit::metadata::BukkitPluginMetadata;
 use crate::core::loaders::bungee::metadata::BungeePluginMetadata;
-use crate::core::loaders::paper::metadata::PaperPluginMetadata;
+use crate::core::loaders::paper::metadata::{PaperDependencyEntry, PaperPluginMetadata};
 
 use super::{Block, DepRow, push_field};
 
@@ -38,6 +38,7 @@ pub(super) fn bukkit(m: &BukkitPluginMetadata) -> Vec<Block> {
         "Website",
         m.website.clone().unwrap_or_default(),
     );
+    push_field(&mut fields, "Provides", m.provides.join(", "));
 
     vec![Block {
         kind: ModType::Plugin(PluginType::Bukkit),
@@ -74,6 +75,7 @@ pub(super) fn bungee(m: &BungeePluginMetadata) -> Vec<Block> {
             name: name.clone(),
             version: String::new(),
             kind: Some(DepKind::Required),
+            load_order: None,
             side: None,
         })
         .collect();
@@ -82,6 +84,7 @@ pub(super) fn bungee(m: &BungeePluginMetadata) -> Vec<Block> {
         name: name.clone(),
         version: String::new(),
         kind: Some(DepKind::Optional),
+        load_order: None,
         side: None,
     }));
 
@@ -124,48 +127,15 @@ pub(super) fn paper(m: &PaperPluginMetadata) -> Vec<Block> {
         m.website.clone().unwrap_or_default(),
     );
     push_field(&mut fields, "Load", m.load.clone().unwrap_or_default());
+    push_field(&mut fields, "Provides", m.provides.join(", "));
 
     let mut depends = Vec::new();
     if let Some(deps) = &m.dependencies {
         for (name, entry) in &deps.bootstrap {
-            let is_after = entry
-                .as_ref()
-                .and_then(|e| e.load.as_deref())
-                .is_some_and(|s| s.eq_ignore_ascii_case("after"));
-            let is_required = entry.as_ref().and_then(|e| e.required).unwrap_or(true);
-            let kind = if is_after {
-                DepKind::LoadBefore
-            } else if is_required {
-                DepKind::Required
-            } else {
-                DepKind::Optional
-            };
-            depends.push(DepRow {
-                name: name.clone(),
-                version: String::new(),
-                kind: Some(kind),
-                side: None,
-            });
+            depends.push(paper_dep_row(name, entry.as_ref()));
         }
         for (name, entry) in &deps.server {
-            let is_after = entry
-                .as_ref()
-                .and_then(|e| e.load.as_deref())
-                .is_some_and(|s| s.eq_ignore_ascii_case("after"));
-            let is_required = entry.as_ref().and_then(|e| e.required).unwrap_or(true);
-            let kind = if is_after {
-                DepKind::LoadBefore
-            } else if is_required {
-                DepKind::Required
-            } else {
-                DepKind::Optional
-            };
-            depends.push(DepRow {
-                name: name.clone(),
-                version: String::new(),
-                kind: Some(kind),
-                side: None,
-            });
+            depends.push(paper_dep_row(name, entry.as_ref()));
         }
     }
 
@@ -185,6 +155,7 @@ fn plugin_depends(m: &BukkitPluginMetadata) -> Vec<DepRow> {
         name: name.clone(),
         version: String::new(),
         kind: Some(DepKind::Required),
+        load_order: None,
         side: None,
     }));
 
@@ -192,15 +163,40 @@ fn plugin_depends(m: &BukkitPluginMetadata) -> Vec<DepRow> {
         name: name.clone(),
         version: String::new(),
         kind: Some(DepKind::Optional),
+        load_order: None,
         side: None,
     }));
 
     rows.extend(m.loadbefore.iter().map(|name| DepRow {
         name: name.clone(),
         version: String::new(),
-        kind: Some(DepKind::LoadBefore),
+        kind: Some(DepKind::LoadOrder),
+        load_order: Some(LoadOrder::Before),
         side: None,
     }));
 
     rows
+}
+
+/// One Paper dependency row: requiredness and load order are independent.
+fn paper_dep_row(name: &str, entry: Option<&PaperDependencyEntry>) -> DepRow {
+    let is_required = entry.and_then(|e| e.required).unwrap_or(true);
+    // Paper's `load` describes the dependency relative to this plugin.
+    let load_order = match entry.and_then(|e| e.load.as_deref()) {
+        Some(load) if load.eq_ignore_ascii_case("before") => Some(LoadOrder::After),
+        Some(load) if load.eq_ignore_ascii_case("after") => Some(LoadOrder::Before),
+        _ => None,
+    };
+
+    DepRow {
+        name: name.to_owned(),
+        version: String::new(),
+        kind: Some(if is_required {
+            DepKind::Required
+        } else {
+            DepKind::Optional
+        }),
+        load_order,
+        side: None,
+    }
 }

@@ -5,7 +5,9 @@ use serde_json::Value;
 use crate::core::dep::types::DepKind;
 use crate::core::detect_mod_type::ModType;
 use crate::core::loaders::fabric::metadata::FabricModMetadata;
-use crate::core::loaders::quilt::metadata::{QuiltModMetadata, QuiltVersions, StringOrList};
+use crate::core::loaders::quilt::metadata::{
+    QuiltDepEntry, QuiltLoader, QuiltModMetadata, QuiltVersions, StringOrList,
+};
 
 use super::{Block, DepRow, join_authors, push_field, version_string};
 
@@ -24,6 +26,7 @@ pub(super) fn fabric(m: &FabricModMetadata) -> Vec<Block> {
 
     push_field(&mut fields, "ID", m.id.clone());
     push_field(&mut fields, "Version", m.version.clone());
+    push_field(&mut fields, "Provides", m.provides.join(", "));
     push_field(
         &mut fields,
         "Description",
@@ -75,6 +78,7 @@ fn fabric_depends(m: &FabricModMetadata) -> Vec<DepRow> {
             name: name.clone(),
             version: version_string(range),
             kind: Some(DepKind::Required),
+            load_order: None,
             side: None,
         })
         .collect()
@@ -87,6 +91,16 @@ pub(super) fn quilt(m: &QuiltModMetadata) -> Vec<Block> {
     let mut fields = Vec::new();
 
     push_field(&mut fields, "ID", loader.id.clone());
+    push_field(
+        &mut fields,
+        "Provides",
+        loader
+            .provides
+            .iter()
+            .map(|provided| provided.id().to_owned())
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
     push_field(&mut fields, "Name", meta.name.clone().unwrap_or_default());
     push_field(
         &mut fields,
@@ -140,25 +154,49 @@ pub(super) fn quilt(m: &QuiltModMetadata) -> Vec<Block> {
         );
     }
 
-    let depends = loader
-        .depends
-        .iter()
-        .map(|d| DepRow {
-            name: d.id().to_owned(),
-            version: d.versions().map_or_else(String::new, QuiltVersions::join),
-            kind: Some(if d.optional() {
-                DepKind::Optional
-            } else {
-                DepKind::Required
-            }),
-            side: None,
-        })
-        .collect();
-
     vec![Block {
         kind: ModType::Quilt,
         title: meta.name.clone().unwrap_or_else(|| loader.id.clone()),
         fields,
-        depends,
+        depends: quilt_depends(loader),
     }]
+}
+
+/// Quilt's `depends` and `breaks` lists as dependency rows.
+fn quilt_depends(loader: &QuiltLoader) -> Vec<DepRow> {
+    let mut rows: Vec<DepRow> = loader
+        .depends
+        .iter()
+        .flat_map(|entry| {
+            let alternatives = entry.is_group();
+
+            entry.dependencies().iter().map(move |d| DepRow {
+                name: d.id().to_owned(),
+                version: d.versions().map_or_else(String::new, QuiltVersions::join),
+                kind: Some(if alternatives || d.optional() || d.unless().is_some() {
+                    DepKind::Optional
+                } else {
+                    DepKind::Required
+                }),
+                load_order: None,
+                side: None,
+            })
+        })
+        .collect();
+
+    rows.extend(
+        loader
+            .breaks
+            .iter()
+            .flat_map(QuiltDepEntry::dependencies)
+            .map(|d| DepRow {
+                name: d.id().to_owned(),
+                version: d.versions().map_or_else(String::new, QuiltVersions::join),
+                kind: Some(DepKind::Incompatible),
+                load_order: None,
+                side: None,
+            }),
+    );
+
+    rows
 }

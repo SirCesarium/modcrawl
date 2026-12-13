@@ -2,7 +2,7 @@
 
 use crate::core::dep::types::{DepKind, VersionRange};
 use crate::core::detect_mod_type::{ForgeModFormat, ModType};
-use crate::core::loaders::forge::dep::forge_dep_kind;
+use crate::core::loaders::forge::dep::{forge_dep_kind, forge_load_order};
 use crate::core::loaders::forge::metadata::{ModsTomlMetadata, ModsTomlMod};
 use crate::core::loaders::forge_legacy::metadata::ForgeLegacyModEntry;
 
@@ -143,15 +143,16 @@ fn forge_depends(m: &ModsTomlMetadata) -> Vec<DepRow> {
     m.dependencies
         .values()
         .flat_map(|deps| {
-            deps.iter().map(|d| DepRow {
-                name: d.mod_id.clone(),
-                version: d.version_range.clone().unwrap_or_default(),
-                kind: Some(forge_dep_kind(
-                    d.dep_type.as_deref(),
-                    d.mandatory,
-                    d.ordering.as_deref(),
-                )),
-                side: d.side.as_ref().map(|s| s.to_lowercase()),
+            deps.iter().map(|d| {
+                let kind = forge_dep_kind(d.dep_type.as_deref(), d.mandatory);
+
+                DepRow {
+                    name: d.mod_id.clone(),
+                    version: d.version_range.clone().unwrap_or_default(),
+                    kind: Some(kind),
+                    load_order: forge_load_order(d.ordering.as_deref()),
+                    side: d.side.as_ref().map(|s| s.to_lowercase()),
+                }
             })
         })
         .collect()
@@ -213,6 +214,7 @@ fn legacy_depends(entry: &ForgeLegacyModEntry) -> Vec<DepRow> {
             name: name.clone(),
             version: String::new(),
             kind: Some(DepKind::Required),
+            load_order: None,
             side: None,
         })
         .collect()

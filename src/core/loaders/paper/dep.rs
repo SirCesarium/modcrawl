@@ -2,8 +2,8 @@
 
 use serde_saphyr::from_str;
 
-use super::metadata::PaperPluginMetadata;
-use crate::core::dep::types::{DepEntry, DepKind, VersionRange};
+use super::metadata::{PaperDependencyEntry, PaperPluginMetadata};
+use crate::core::dep::types::{DepEntry, DepKind, LoadOrder, VersionRange};
 use crate::error::Result;
 
 /// Extracts dependencies from a Paper `paper-plugin.yml` document.
@@ -20,40 +20,36 @@ pub fn extract(raw: &str) -> Result<Vec<DepEntry>> {
     };
 
     for (name, entry) in dependencies.bootstrap {
-        let entry = entry.unwrap_or_default();
-        let is_after = entry
-            .load
-            .as_deref()
-            .is_some_and(|s| s.eq_ignore_ascii_case("after"));
-        let is_required = entry.required.unwrap_or(true);
-        let kind = if is_after {
-            DepKind::LoadBefore
-        } else if is_required {
-            DepKind::Required
-        } else {
-            DepKind::Optional
-        };
-        deps.push(DepEntry::new(name, kind, VersionRange::parse(None)));
+        deps.push(paper_dependency(name, &entry.unwrap_or_default()));
     }
 
     for (name, entry) in dependencies.server {
-        let entry = entry.unwrap_or_default();
-        let is_after = entry
-            .load
-            .as_deref()
-            .is_some_and(|s| s.eq_ignore_ascii_case("after"));
-        let is_required = entry.required.unwrap_or(true);
-        let kind = if is_after {
-            DepKind::LoadBefore
-        } else if is_required {
-            DepKind::Required
-        } else {
-            DepKind::Optional
-        };
-        deps.push(DepEntry::new(name, kind, VersionRange::parse(None)));
+        deps.push(paper_dependency(name, &entry.unwrap_or_default()));
     }
 
     Ok(deps)
+}
+
+fn paper_dependency(name: String, entry: &PaperDependencyEntry) -> DepEntry {
+    let kind = if entry.required.unwrap_or(true) {
+        DepKind::Required
+    } else {
+        DepKind::Optional
+    };
+
+    // Paper's `load` describes the dependency relative to this plugin, while
+    // `LoadOrder` describes this plugin relative to the dependency.
+    let load_order = match entry.load.as_deref() {
+        Some(load) if load.eq_ignore_ascii_case("before") => Some(LoadOrder::After),
+        Some(load) if load.eq_ignore_ascii_case("after") => Some(LoadOrder::Before),
+        _ => None,
+    };
+
+    let mut dep = DepEntry::new(name, kind, VersionRange::parse(None));
+    if let Some(order) = load_order {
+        dep = dep.with_load_order(order);
+    }
+    dep
 }
 
 #[cfg(test)]
@@ -84,22 +80,36 @@ dependencies:
         let deps = extract(yaml).unwrap();
         assert_eq!(deps.len(), 4);
 
-        assert!(
-            deps.iter()
-                .any(|d| d.name == "BootDep" && d.kind == DepKind::Required)
-        );
-        assert!(
-            deps.iter()
-                .any(|d| d.name == "WorldEdit" && d.kind == DepKind::Required)
-        );
-        assert!(
-            deps.iter()
-                .any(|d| d.name == "PlaceholderAPI" && d.kind == DepKind::Optional)
-        );
-        assert!(
-            deps.iter()
-                .any(|d| d.name == "LatePlugin" && d.kind == DepKind::LoadBefore)
-        );
+        assert!(deps.iter().any(|d| d.name == "BootDep"
+            && d.kind == DepKind::Required
+            && d.load_order == Some(LoadOrder::After)));
+        assert!(deps.iter().any(|d| d.name == "WorldEdit"
+            && d.kind == DepKind::Required
+            && d.load_order == Some(LoadOrder::After)));
+        assert!(deps.iter().any(|d| d.name == "PlaceholderAPI"
+            && d.kind == DepKind::Optional
+            && d.load_order.is_none()));
+        assert!(deps.iter().any(|d| d.name == "LatePlugin"
+            && d.kind == DepKind::Required
+            && d.load_order == Some(LoadOrder::Before)));
+    }
+
+    #[test]
+    fn extract_optional_after_keeps_both_axes() {
+        let yaml = r"
+name: TestPlugin
+version: '1.0.0'
+main: com.example.TestPlugin
+dependencies:
+  server:
+    SoftLate:
+      load: AFTER
+      required: false
+";
+        let deps = extract(yaml).unwrap();
+        assert_eq!(deps.len(), 1);
+        assert_eq!(deps[0].kind, DepKind::Optional);
+        assert_eq!(deps[0].load_order, Some(LoadOrder::Before));
     }
 
     #[test]

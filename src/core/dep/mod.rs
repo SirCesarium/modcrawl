@@ -9,6 +9,8 @@ use std::path::Path;
 
 use zipcrawl::{ZipEntry, ZipManager};
 
+use types::DepKind;
+
 pub use types::{DepEntry, DepReport, JarInJar};
 
 use crate::core::REGISTRY;
@@ -84,24 +86,93 @@ fn embedded_deps<R: Read + Seek>(mng: &mut ZipManager<R>) -> Result<Vec<DepEntry
 
 /// Merge duplicate `DepEntry` values by name.
 ///
-/// Higher-priority `DepKind` wins on conflict.
+/// Presence kinds merge to the strongest declaration. Negative and presence
+/// declarations are kept side by side, so a mod that declares an id as both
+/// required and incompatible surfaces both rather than silently dropping one.
+/// An ordering-only entry folds its order into the presence entry.
 fn dedup_deps(raw: Vec<DepEntry>) -> Vec<DepEntry> {
-    let mut out: Vec<DepEntry> = Vec::new();
-    let mut indices: HashMap<String, usize> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut groups: HashMap<String, Vec<DepEntry>> = HashMap::new();
 
     for dep in raw {
-        if let Some(&pos) = indices.get(&dep.name) {
-            if dep.kind.priority() > out[pos].kind.priority() {
-                out[pos].kind = dep.kind;
-                out[pos].version_range = dep.version_range;
+        if !groups.contains_key(&dep.name) {
+            order.push(dep.name.clone());
+        }
+        groups.entry(dep.name.clone()).or_default().push(dep);
+    }
+
+    let mut out = Vec::new();
+    for name in order {
+        let Some(entries) = groups.remove(&name) else {
+            continue;
+        };
+
+        let mut positive: Option<DepEntry> = None;
+        let mut negative: Option<DepEntry> = None;
+        let mut ordering: Option<DepEntry> = None;
+
+        for dep in entries {
+            if dep.kind.is_positive() {
+                positive = match positive {
+                    Some(current) if presence_rank(current.kind) >= presence_rank(dep.kind) => {
+                        let mut current = current;
+                        current.load_order = current.load_order.or(dep.load_order);
+                        Some(current)
+                    }
+                    Some(current) => {
+                        let mut winner = dep;
+                        winner.load_order = winner.load_order.or(current.load_order);
+                        Some(winner)
+                    }
+                    None => Some(dep),
+                };
+            } else if matches!(dep.kind, DepKind::Incompatible | DepKind::Discouraged) {
+                negative = match negative {
+                    Some(current) if negative_rank(current.kind) >= negative_rank(dep.kind) => {
+                        Some(current)
+                    }
+                    _ => Some(dep),
+                };
+            } else {
+                ordering = match ordering {
+                    Some(current) if current.load_order.is_some() => Some(current),
+                    _ => Some(dep),
+                };
             }
-        } else {
-            indices.insert(dep.name.clone(), out.len());
+        }
+
+        if let Some(mut dep) = positive {
+            dep.load_order = dep.load_order.or(ordering.and_then(|dep| dep.load_order));
+            out.push(dep);
+        } else if let Some(dep) = ordering {
+            out.push(dep);
+        }
+
+        if let Some(dep) = negative {
             out.push(dep);
         }
     }
 
     out
+}
+
+/// Precedence among presence kinds: required beats every softer declaration.
+fn presence_rank(kind: DepKind) -> u8 {
+    match kind {
+        DepKind::Required => 4,
+        DepKind::Optional => 3,
+        DepKind::Recommended => 2,
+        DepKind::Suggested => 1,
+        _ => 0,
+    }
+}
+
+/// Precedence among negative kinds: incompatible is stronger than discouraged.
+fn negative_rank(kind: DepKind) -> u8 {
+    match kind {
+        DepKind::Incompatible => 1,
+        _ => 0,
+    }
 }
 
 pub(crate) fn find_embedded_jars(entries: &[ZipEntry]) -> Vec<JarInJar> {
@@ -141,7 +212,7 @@ fn is_bundled(name: &str, jars: &[JarInJar]) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::core::dep::types::{DepKind, VersionRange};
+    use crate::core::dep::types::{DepKind, LoadOrder, VersionRange};
 
     fn entry(name: &str, kind: DepKind) -> DepEntry {
         DepEntry::new(name, kind, VersionRange::parse(None))
@@ -190,13 +261,57 @@ mod tests {
         let deps = vec![
             entry("a", DepKind::Required),
             entry("b", DepKind::Suggested),
-            entry("a", DepKind::LoadBefore),
+            entry("a", DepKind::LoadOrder).with_load_order(LoadOrder::Before),
         ];
         let result = dedup_deps(deps);
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].kind, DepKind::Required);
         assert_eq!(result[0].name, "a");
+        assert_eq!(result[0].load_order, Some(LoadOrder::Before));
         assert_eq!(result[1].name, "b");
+    }
+
+    #[test]
+    fn dedup_keeps_positive_and_negative_declarations() {
+        let deps = vec![
+            entry("lib", DepKind::Required),
+            entry("lib", DepKind::Incompatible),
+        ];
+        let result = dedup_deps(deps);
+        assert_eq!(result.len(), 2);
+        assert!(
+            result
+                .iter()
+                .any(|dep| dep.kind == DepKind::Required && dep.name == "lib")
+        );
+        assert!(
+            result
+                .iter()
+                .any(|dep| dep.kind == DepKind::Incompatible && dep.name == "lib")
+        );
+    }
+
+    #[test]
+    fn dedup_incompatible_beats_discouraged() {
+        let deps = vec![
+            entry("lib", DepKind::Discouraged),
+            entry("lib", DepKind::Incompatible),
+        ];
+        let result = dedup_deps(deps);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].kind, DepKind::Incompatible);
+    }
+
+    #[test]
+    fn dedup_folds_ordering_into_an_optional_entry() {
+        let deps = vec![
+            entry("lib", DepKind::Optional),
+            entry("lib", DepKind::LoadOrder).with_load_order(LoadOrder::After),
+        ];
+        let result = dedup_deps(deps);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].kind, DepKind::Optional);
+        assert_eq!(result[0].load_order, Some(LoadOrder::After));
     }
 
     #[test]
