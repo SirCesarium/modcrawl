@@ -43,7 +43,7 @@ export default defineConfig({
 	resolve: {
 		alias: [
 			{
-				find: /^#app\/(components|widgets|logo|utils|backdrop|docs|analyzer|seo)(.*)/,
+				find: /^#app\/(components|widgets|logo|utils|backdrop|docs|seo)(.*)/,
 				replacement: `${fileURLToPath(new URL('./src/lib/app', import.meta.url))}/$1$2`
 			},
 			{
