@@ -21,7 +21,7 @@ impl TempJar {
     pub fn from_bytes(bytes: &[u8]) -> Self {
         let count = COUNTER.fetch_add(1, Ordering::Relaxed);
         let pid = process::id();
-        let path = temp_dir().join(format!("modcrawl_test_{pid}_{count}.jar"));
+        let path = temp_dir().join(format!("modcrawl_test_{pid}_{count:05}.jar"));
         fs::write(&path, bytes).expect("failed to write test jar");
         Self { path }
     }
